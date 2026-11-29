@@ -1,0 +1,90 @@
+import { sb, sessione, caricaSessione, isAdmin } from './db.js';
+import { $, $$, esc, messaggioErrore } from './ui.js';
+import { EMAIL_CONTATTO } from './config.js';
+import * as pubblico from './views/pubblico.js';
+import * as accesso from './views/accesso.js';
+import * as area from './views/area.js';
+import * as admin from './views/admin.js';
+
+// Rotte: #nome oppure #nome-ID (es. #tappa-12)
+const rotte = {
+  home: pubblico.home,
+  tappe: pubblico.tappe,
+  tappa: pubblico.tappa,
+  classifica: pubblico.classifica,
+  regolamento: pubblico.regolamento,
+  privacy: pubblico.privacy,
+  accedi: accesso.accedi,
+  registrati: accesso.registrati,
+  'nuova-password': accesso.nuovaPassword,
+  area: area.area,
+  admin: admin.admin,
+};
+
+function leggiRotta() {
+  const h = decodeURIComponent(location.hash.replace(/^#/, '')) || 'home';
+  const m = h.match(/^([a-z-]+?)(?:-(\d+))?$/);
+  if (!m) return { nome: 'home', id: null };
+  return { nome: rotte[m[1]] ? m[1] : (rotte[h] ? h : 'home'), id: m[2] ? Number(m[2]) : null };
+}
+
+function aggiornaNav(nome) {
+  $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === nome || (nome === 'tappa' && a.dataset.nav === 'tappe')));
+  const u = $('#nav-utente');
+  if (sessione.user) {
+    u.innerHTML = `
+      ${isAdmin() ? '<a href="#admin" data-nav="admin">Organizzazione</a>' : ''}
+      <a href="#area" data-nav="area" class="nav-cta">I miei giocatori</a>
+      <button class="link-btn" id="esci">Esci</button>`;
+    $('#esci').addEventListener('click', async () => {
+      await sb.auth.signOut();
+      location.hash = '#home';
+    });
+  } else {
+    u.innerHTML = `<a href="#accedi" data-nav="accedi">Accedi</a><a href="#registrati" class="nav-cta" data-nav="registrati">Iscrivi un giocatore</a>`;
+  }
+  $$('[data-nav]', u).forEach(a => a.classList.toggle('active', a.dataset.nav === nome));
+}
+
+let rendering = 0;
+async function render() {
+  const turno = ++rendering;
+  const { nome, id } = leggiRotta();
+  aggiornaNav(nome);
+  chiudiMenu();
+  const app = $('#app');
+  app.innerHTML = '';
+  window.scrollTo(0, 0);
+  try {
+    await rotte[nome](app, id, () => turno !== rendering);
+  } catch (e) {
+    console.error(e);
+    if (turno === rendering) app.innerHTML = `<div class="wrap section"><div class="alert alert-error">Qualcosa non ha funzionato: ${esc(messaggioErrore(e))}. <a href="#home">Torna alla home</a></div></div>`;
+  }
+}
+
+function chiudiMenu() {
+  $('#nav').classList.remove('open');
+  $('#menu-btn').setAttribute('aria-expanded', 'false');
+}
+
+$('#menu-btn').addEventListener('click', () => {
+  const open = $('#nav').classList.toggle('open');
+  $('#menu-btn').setAttribute('aria-expanded', String(open));
+});
+
+$('#footer-contatto').innerHTML = `Contatti: <span class="selectable">${esc(EMAIL_CONTATTO)}</span>`;
+
+window.addEventListener('hashchange', render);
+
+let ultimoUtente;
+sb.auth.onAuthStateChange(async (evento, s) => {
+  if (evento === 'PASSWORD_RECOVERY') { location.hash = '#nuova-password'; }
+  const id = s?.user?.id || null;
+  if (id === ultimoUtente && evento !== 'USER_UPDATED') return;
+  ultimoUtente = id;
+  await caricaSessione();
+  render();
+});
+
+window.addEventListener('pr:sessione', async () => { await caricaSessione(); render(); });

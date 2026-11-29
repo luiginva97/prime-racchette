@@ -1,0 +1,302 @@
+import { sb, q, sessione, elencoSocieta, elencoCategorie, nomiPubblici } from '../db.js';
+import { esc, dataParti, dataLunga, dataBreve, statoChip, iscrizioniAperte, caricamento, vuoto, oggiISO, $, $$ } from '../ui.js';
+import { NOME_CIRCUITO, STAGIONE, SOCIETA_PROMOTRICE, EMAIL_CONTATTO } from '../config.js';
+import { renderGara } from './gara.js';
+import { TABELLA_PUNTI, PUNTI_PARTECIPAZIONE } from '../torneo.js';
+
+async function caricaTappe() {
+  return q(sb.from('tappe').select('*, tappe_categorie(categoria_id), organizzatore:societa_organizzatrice_id(nome)').order('data'));
+}
+
+function cardTappa(t, categorie) {
+  const d = dataParti(t.data);
+  const cats = (t.tappe_categorie || []).map(tc => categorie.find(c => c.id === tc.categoria_id)?.nome).filter(Boolean);
+  return `
+    <a class="tappa-card" href="#tappa-${t.id}">
+      <div class="tappa-data" aria-hidden="true">
+        <span class="g">${d.giorno}</span><span class="m">${d.mese}</span><span class="a">${d.anno}</span>
+      </div>
+      <div class="tappa-info">
+        <div class="tappa-top">${statoChip(t)}</div>
+        <h3>${esc(t.titolo)}</h3>
+        <p class="meta">${esc(dataLunga(t.data))}${t.ora_inizio ? ` · ore ${esc(t.ora_inizio)}` : ''}</p>
+        <p class="meta">${esc(t.luogo || '')}${t.organizzatore?.nome ? ` · org. ${esc(t.organizzatore.nome)}` : ''}</p>
+        ${cats.length ? `<p class="cats">${cats.map(c => `<span class="tag">${esc(c)}</span>`).join('')}</p>` : ''}
+      </div>
+      ${t.locandina_url && !/\.pdf$/i.test(t.locandina_url) ? `<img class="tappa-thumb" src="${esc(t.locandina_url)}" alt="Locandina ${esc(t.titolo)}" loading="lazy">` : ''}
+    </a>`;
+}
+
+export async function home(app, _id, annullato) {
+  app.innerHTML = `
+    <section class="hero">
+      <div class="wrap hero-inner">
+        <div class="hero-text">
+          <p class="eyebrow">Stagione ${esc(STAGIONE)}</p>
+          <h1>${esc(NOME_CIRCUITO)}</h1>
+          <p class="lead">I tornei di tennistavolo per chi ha appena preso in mano la racchetta. Ragazzi fuori quadro o non ancora classificati, società della zona, una classifica che si costruisce tappa dopo tappa.</p>
+          <div class="hero-cta">
+            <a class="btn btn-accent btn-lg" href="${sessione.user ? '#area' : '#registrati'}">Iscrivi un giocatore</a>
+            <a class="btn btn-ghost-light btn-lg" href="#tappe">Vedi le tappe</a>
+          </div>
+        </div>
+        <div class="hero-next" id="prossima">${caricamento()}</div>
+      </div>
+      <div class="hero-net" aria-hidden="true"></div>
+    </section>
+
+    <section class="wrap section">
+      <div class="section-head">
+        <h2>Calendario delle tappe</h2>
+        <a href="#tappe" class="link-arrow">Tutte le tappe →</a>
+      </div>
+      <div id="lista-tappe" class="tappe-list">${caricamento()}</div>
+    </section>
+
+    <section class="band">
+      <div class="wrap section">
+        <h2>Come ci si iscrive</h2>
+        <ol class="steps">
+          <li><strong>Crea un account</strong><span>Come genitore o come responsabile della tua società.</span></li>
+          <li><strong>Aggiungi il giocatore</strong><span>Nome, cognome, anno di nascita e società di appartenenza.</span></li>
+          <li><strong>Scegli le tappe</strong><span>Iscrivi il ragazzo alle date che preferisci, nella sua categoria. Puoi ritirarlo fino alla chiusura.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap section two-col">
+      <div>
+        <h2>Chi può giocare</h2>
+        <p>Il circuito è pensato per ragazzi alle prime gare: atleti <strong>fuori quadro</strong> nella classifica federale FITeT oppure <strong>non classificati</strong>. L'obiettivo è giocare tante partite contro avversari dello stesso livello, divertirsi e fare esperienza.</p>
+        <p>Ogni tappa si gioca prima a gironi e poi a tabellone a eliminazione diretta. I punti di ogni tappa valgono per la classifica finale del circuito.</p>
+        <a class="btn btn-ghost" href="#regolamento">Leggi il regolamento</a>
+      </div>
+      <div class="card">
+        <h3>Promosso da</h3>
+        <p>${esc(SOCIETA_PROMOTRICE)} insieme alle società del territorio che ospitano le tappe.</p>
+        <p class="muted">Per informazioni: <span class="selectable">${esc(EMAIL_CONTATTO)}</span></p>
+      </div>
+    </section>`;
+
+  const [tappe, categorie] = await Promise.all([caricaTappe(), elencoCategorie()]);
+  if (annullato()) return;
+  const oggi = oggiISO();
+  const future = tappe.filter(t => t.data >= oggi);
+  const prossima = future[0];
+  $('#prossima').innerHTML = prossima ? (() => {
+    const d = dataParti(prossima.data);
+    return `
+      <p class="eyebrow">Prossima tappa</p>
+      <div class="next-date"><span>${d.giorno}</span><small>${d.meseLungo}<br>${d.anno}</small></div>
+      <h2>${esc(prossima.titolo)}</h2>
+      <p>${esc(prossima.luogo || '')}</p>
+      ${statoChip(prossima)}
+      <a class="btn btn-light" href="#tappa-${prossima.id}">Dettagli e iscrizioni</a>`;
+  })() : `<p class="eyebrow">Prossima tappa</p><h2>Date in arrivo</h2><p>Il calendario della stagione sarà pubblicato a breve.</p>`;
+
+  const daMostrare = future.length ? future.slice(0, 4) : tappe.slice(-4);
+  $('#lista-tappe').innerHTML = daMostrare.length
+    ? daMostrare.map(t => cardTappa(t, categorie)).join('')
+    : vuoto('Nessuna tappa in calendario', 'Le date della stagione verranno pubblicate qui appena confermate.');
+}
+
+export async function tappe(app, _id, annullato) {
+  app.innerHTML = `<div class="wrap section"><h1>Tappe ${esc(STAGIONE)}</h1><div id="lista" class="tappe-list">${caricamento()}</div></div>`;
+  const [lista, categorie] = await Promise.all([caricaTappe(), elencoCategorie()]);
+  if (annullato()) return;
+  const oggi = oggiISO();
+  const future = lista.filter(t => t.data >= oggi), passate = lista.filter(t => t.data < oggi).reverse();
+  $('#lista').innerHTML = lista.length ? `
+    ${future.length ? future.map(t => cardTappa(t, categorie)).join('') : ''}
+    ${passate.length ? `<h2 class="sub">Tappe giocate</h2>${passate.map(t => cardTappa(t, categorie)).join('')}` : ''}`
+    : vuoto('Nessuna tappa in calendario', 'Le date verranno pubblicate qui appena confermate.');
+}
+
+export async function tappa(app, id, annullato) {
+  app.innerHTML = `<div class="wrap section">${caricamento()}</div>`;
+  const t = await q(sb.from('tappe').select('*, tappe_categorie(categoria_id), organizzatore:societa_organizzatrice_id(nome)').eq('id', id).maybeSingle());
+  if (annullato()) return;
+  if (!t) { app.innerHTML = `<div class="wrap section">${vuoto('Tappa non trovata', 'Forse è stata rimossa.', '<a class="btn btn-primary" href="#tappe">Vedi tutte le tappe</a>')}</div>`; return; }
+  const [categorie, iscrizioni] = await Promise.all([
+    elencoCategorie(),
+    q(sb.from('iscrizioni').select('id, giocatore_id, categoria_id').eq('tappa_id', id)),
+  ]);
+  if (annullato()) return;
+  const cats = (t.tappe_categorie || []).map(tc => categorie.find(c => c.id === tc.categoria_id)).filter(Boolean).sort((a, b) => a.ordine - b.ordine);
+  const aperte = iscrizioniAperte(t);
+  const isPdf = t.locandina_url && /\.pdf$/i.test(t.locandina_url);
+  const mappa = t.indirizzo ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.indirizzo)}` : null;
+  const haGara = ['in_corso', 'conclusa'].includes(t.stato);
+
+  app.innerHTML = `
+    <section class="tappa-hero">
+      <div class="wrap tappa-hero-inner">
+        <div>
+          <a href="#tappe" class="back">← Tutte le tappe</a>
+          <div class="tappa-top">${statoChip(t)}</div>
+          <h1>${esc(t.titolo)}</h1>
+          <dl class="facts">
+            <div><dt>Data</dt><dd>${esc(dataLunga(t.data))}${t.ora_inizio ? `, ore ${esc(t.ora_inizio)}` : ''}</dd></div>
+            ${t.luogo ? `<div><dt>Luogo</dt><dd>${esc(t.luogo)}</dd></div>` : ''}
+            ${t.indirizzo ? `<div><dt>Indirizzo</dt><dd>${esc(t.indirizzo)} · <a href="${mappa}" target="_blank" rel="noopener">Apri mappa</a></dd></div>` : ''}
+            ${t.organizzatore?.nome ? `<div><dt>Organizza</dt><dd>${esc(t.organizzatore.nome)}</dd></div>` : ''}
+            ${t.scadenza_iscrizioni ? `<div><dt>Iscrizioni entro</dt><dd>${esc(dataLunga(t.scadenza_iscrizioni))}</dd></div>` : ''}
+            <div><dt>Formula</dt><dd>Gironi, poi tabellone · partite al meglio dei ${t.set_vincenti * 2 - 1} set</dd></div>
+          </dl>
+          ${cats.length ? `<p class="cats">${cats.map(c => `<span class="tag">${esc(c.nome)}${c.descrizione ? ` · ${esc(c.descrizione)}` : ''}</span>`).join('')}</p>` : ''}
+          ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
+          <div class="hero-cta">
+            ${aperte ? `<a class="btn btn-accent btn-lg" href="${sessione.user ? '#area' : '#registrati'}">Iscrivi un giocatore</a>` : ''}
+            ${isPdf ? `<a class="btn btn-ghost-light" href="${esc(t.locandina_url)}" target="_blank" rel="noopener">Apri la locandina (PDF)</a>` : ''}
+          </div>
+        </div>
+        ${t.locandina_url && !isPdf ? `<a class="locandina" href="${esc(t.locandina_url)}" target="_blank" rel="noopener"><img src="${esc(t.locandina_url)}" alt="Locandina ${esc(t.titolo)}"></a>` : ''}
+      </div>
+    </section>
+    <div class="wrap section">
+      <div class="tabs" role="tablist">
+        ${haGara ? '<button role="tab" class="tab" data-tab="gara">Gironi e tabellone</button>' : ''}
+        <button role="tab" class="tab" data-tab="iscritti">Iscritti (${iscrizioni.length})</button>
+        ${t.stato === 'conclusa' ? '<button role="tab" class="tab" data-tab="risultati">Risultati</button>' : ''}
+      </div>
+      <div id="tab-body"></div>
+    </div>`;
+
+  const mostra = async nome => {
+    $$('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === nome)));
+    const body = $('#tab-body');
+    if (nome === 'iscritti') await tabIscritti(body, iscrizioni, cats);
+    if (nome === 'gara') await tabGara(body, t, cats);
+    if (nome === 'risultati') await tabRisultati(body, t, cats);
+  };
+  $$('.tab').forEach(b => b.addEventListener('click', () => mostra(b.dataset.tab)));
+  mostra(haGara ? 'gara' : 'iscritti');
+}
+
+async function tabIscritti(body, iscrizioni, cats) {
+  if (!iscrizioni.length) { body.innerHTML = vuoto('Ancora nessun iscritto', 'Gli iscritti compariranno qui con nome e iniziale del cognome.'); return; }
+  body.innerHTML = caricamento();
+  const [nomi, societa] = await Promise.all([nomiPubblici(iscrizioni.map(i => i.giocatore_id)), elencoSocieta()]);
+  const nomeSoc = id => societa.find(s => s.id === id)?.nome || '';
+  body.innerHTML = `<div class="grid-cats">${cats.map(c => {
+    const lista = iscrizioni.filter(i => i.categoria_id === c.id).map(i => nomi[i.giocatore_id]).filter(Boolean)
+      .sort((a, b) => a.nome_pubblico.localeCompare(b.nome_pubblico));
+    return `<div class="card">
+      <h3>${esc(c.nome)} <span class="count">${lista.length}</span></h3>
+      ${lista.length ? `<ul class="plain-list">${lista.map(g => `<li><span>${esc(g.nome_pubblico)}</span><small>${esc(nomeSoc(g.societa_id))}</small></li>`).join('')}</ul>` : '<p class="muted">Nessun iscritto</p>'}
+    </div>`;
+  }).join('')}</div>`;
+}
+
+async function tabGara(body, t, cats) {
+  body.innerHTML = `
+    <div class="toolbar">
+      <label class="inline-field" for="gara-cat">Categoria
+        <select id="gara-cat">${cats.map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select>
+      </label>
+      <button class="btn btn-ghost btn-sm" id="gara-agg">Aggiorna risultati</button>
+    </div>
+    <div id="gara"></div>`;
+  const disegna = () => renderGara($('#gara'), t, Number($('#gara-cat').value), { admin: false });
+  $('#gara-cat').addEventListener('change', disegna);
+  $('#gara-agg').addEventListener('click', disegna);
+  if (cats.length) await disegna(); else $('#gara').innerHTML = vuoto('Nessuna categoria per questa tappa');
+}
+
+async function tabRisultati(body, t, cats) {
+  body.innerHTML = caricamento();
+  const ris = await q(sb.from('risultati').select('*').eq('tappa_id', t.id).order('piazzamento'));
+  const [nomi, societa] = await Promise.all([nomiPubblici(ris.map(r => r.giocatore_id)), elencoSocieta()]);
+  const nomeSoc = id => societa.find(s => s.id === id)?.nome || '';
+  body.innerHTML = ris.length ? `<div class="grid-cats">${cats.map(c => {
+    const righe = ris.filter(r => r.categoria_id === c.id);
+    return `<div class="card"><h3>${esc(c.nome)}</h3>${righe.length ? `
+      <table class="table compact"><thead><tr><th>Pos.</th><th>Giocatore</th><th class="num">Punti</th></tr></thead><tbody>
+      ${righe.map(r => `<tr class="${r.piazzamento <= 3 ? 'podio p' + r.piazzamento : ''}"><td class="num">${r.piazzamento}°</td><td>${esc(nomi[r.giocatore_id]?.nome_pubblico || '')}<small class="block muted">${esc(nomeSoc(nomi[r.giocatore_id]?.societa_id))}</small></td><td class="num">${r.punti}</td></tr>`).join('')}
+      </tbody></table>` : '<p class="muted">Risultati non ancora pubblicati</p>'}</div>`;
+  }).join('')}</div>` : vuoto('Risultati non ancora pubblicati');
+}
+
+export async function classifica(app, _id, annullato) {
+  app.innerHTML = `<div class="wrap section"><h1>Classifica del circuito</h1><p class="lead-dark">Somma dei punti conquistati in tutte le tappe ${esc(STAGIONE)}.</p><div id="cl">${caricamento()}</div></div>`;
+  const [ris, categorie, societa, tappeL] = await Promise.all([
+    q(sb.from('risultati').select('*')), elencoCategorie(), elencoSocieta(), caricaTappe(),
+  ]);
+  if (annullato()) return;
+  const el = $('#cl');
+  if (!ris.length) { el.innerHTML = vuoto('La classifica è ancora vuota', 'Si aggiornerà dopo la prima tappa conclusa.'); return; }
+  const nomi = await nomiPubblici(ris.map(r => r.giocatore_id));
+  if (annullato()) return;
+  const catConRis = categorie.filter(c => ris.some(r => r.categoria_id === c.id));
+  const tappeConRis = tappeL.filter(t => ris.some(r => r.tappa_id === t.id));
+  el.innerHTML = `
+    <div class="tabs" role="tablist">${catConRis.map((c, i) => `<button role="tab" class="tab" data-cat="${c.id}" aria-selected="${i === 0}">${esc(c.nome)}</button>`).join('')}</div>
+    <div id="cl-body"></div>`;
+  const disegna = catId => {
+    $$('.tab', el).forEach(b => b.setAttribute('aria-selected', String(Number(b.dataset.cat) === catId)));
+    const per = {};
+    for (const r of ris.filter(r => r.categoria_id === catId)) {
+      per[r.giocatore_id] ??= { id: r.giocatore_id, tot: 0, tappe: {} };
+      per[r.giocatore_id].tot += r.punti;
+      per[r.giocatore_id].tappe[r.tappa_id] = r;
+    }
+    const righe = Object.values(per).sort((a, b) => b.tot - a.tot);
+    let pos = 0, prec = null;
+    righe.forEach((r, i) => { if (r.tot !== prec) { pos = i + 1; prec = r.tot; } r.pos = pos; });
+    $('#cl-body').innerHTML = `<div class="table-scroll"><table class="table">
+      <thead><tr><th class="num">#</th><th>Giocatore</th><th>Società</th>${tappeConRis.map(t => `<th class="num" title="${esc(t.titolo)}">${esc(dataBreve(t.data).split(' ').slice(0, 2).join(' '))}</th>`).join('')}<th class="num">Totale</th></tr></thead>
+      <tbody>${righe.map(r => {
+        const g = nomi[r.id];
+        return `<tr class="${r.pos <= 3 ? 'podio p' + r.pos : ''}"><td class="num">${r.pos}</td><td><strong>${esc(g?.nome_pubblico || '')}</strong></td><td class="muted">${esc(societa.find(s => s.id === g?.societa_id)?.nome || '')}</td>
+          ${tappeConRis.map(t => `<td class="num">${r.tappe[t.id] ? r.tappe[t.id].punti : '<span class="muted">–</span>'}</td>`).join('')}
+          <td class="num"><strong>${r.tot}</strong></td></tr>`;
+      }).join('')}</tbody></table></div>`;
+  };
+  $$('.tab', el).forEach(b => b.addEventListener('click', () => disegna(Number(b.dataset.cat))));
+  disegna(catConRis[0].id);
+}
+
+export async function regolamento(app) {
+  const categorie = await elencoCategorie();
+  const fasce = TABELLA_PUNTI.map((r, i) => {
+    const da = i === 0 ? 1 : TABELLA_PUNTI[i - 1].fino + 1;
+    return `<tr><td>${da === r.fino ? `${da}°` : `${da}°–${r.fino}°`}</td><td class="num">${r.punti}</td></tr>`;
+  }).join('');
+  app.innerHTML = `
+    <div class="wrap section prose">
+      <h1>Regolamento</h1>
+      <p class="muted">Bozza da completare a cura dell'organizzazione.</p>
+      <h2>Chi può partecipare</h2>
+      <p>Ragazzi principianti, fuori quadro nella classifica federale FITeT o non classificati, tesserati per una società partecipante o iscritti da un genitore.</p>
+      <h2>Categorie</h2>
+      <ul>${categorie.map(c => `<li><strong>${esc(c.nome)}</strong>${c.descrizione ? `: ${esc(c.descrizione)}` : ''}</li>`).join('')}</ul>
+      <h2>Formula di gioco</h2>
+      <p>Prima fase a gironi all'italiana (3–4 giocatori, compagni di società separati quando possibile). I primi classificati di ogni girone accedono al tabellone a eliminazione diretta.</p>
+      <p>Classifica del girone: vittorie; in caso di parità tra due giocatori conta lo scontro diretto; poi il quoziente set e il quoziente punti.</p>
+      <p>Set a 11 punti con 2 punti di scarto. Partite al meglio dei 3 set (o dei 5, se indicato nella tappa).</p>
+      <h2>Punti per la classifica del circuito</h2>
+      <table class="table compact narrow"><thead><tr><th>Piazzamento</th><th class="num">Punti</th></tr></thead><tbody>${fasce}
+        <tr><td>Oltre</td><td class="num">${PUNTI_PARTECIPAZIONE}</td></tr></tbody></table>
+      <p>Chi non supera il girone si classifica a pari merito con chi ha chiuso il girone nella stessa posizione.</p>
+      <h2>Iscrizioni</h2>
+      <p>Le iscrizioni si fanno online, da un genitore o dal responsabile della società, entro la data indicata per ogni tappa. Fino alla chiusura è possibile ritirare un giocatore dalla propria area.</p>
+    </div>`;
+}
+
+export async function privacy(app) {
+  app.innerHTML = `
+    <div class="wrap section prose">
+      <h1>Informativa privacy</h1>
+      <div class="alert alert-warn">Testo provvisorio: va verificato e completato dal referente privacy della società prima della pubblicazione.</div>
+      <h2>Titolare del trattamento</h2>
+      <p>${esc(SOCIETA_PROMOTRICE)}, contatto: <span class="selectable">${esc(EMAIL_CONTATTO)}</span>.</p>
+      <h2>Quali dati raccogliamo</h2>
+      <p>Per chi crea un account: nome, cognome, email, telefono (facoltativo), ruolo e società. Per i giocatori: nome, cognome, anno di nascita, sesso, società di appartenenza.</p>
+      <h2>Perché</h2>
+      <p>Per gestire le iscrizioni ai tornei del circuito, comporre gironi e tabelloni, pubblicare risultati e classifiche.</p>
+      <h2>Cosa è pubblico</h2>
+      <p>Sul sito compaiono solo il nome, l'iniziale del cognome e la società del giocatore. Cognome completo e anno di nascita sono visibili solo a chi ha iscritto il giocatore, al responsabile della sua società e agli organizzatori.</p>
+      <h2>Per quanto tempo</h2>
+      <p>Per la durata della stagione e per l'archivio dei risultati. Puoi chiedere in ogni momento la modifica o la cancellazione dei dati scrivendo al contatto sopra.</p>
+    </div>`;
+}

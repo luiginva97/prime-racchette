@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Circuito Prime Racchette</title>
+  <meta name="description" content="Il circuito di tornei di tennistavolo per ragazzi principianti: tappe, iscrizioni online, gironi, tabelloni e classifica.">
+  <meta name="theme-color" content="#16407a">
+  <meta property="og:title" content="Circuito Prime Racchette">
+  <meta property="og:description" content="Tornei di tennistavolo per ragazzi principianti: tappe, iscrizioni e risultati.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip" href="#app">Vai al contenuto</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#home" aria-label="Circuito Prime Racchette, home">
+        <img src="assets/logo.svg" alt="" width="40" height="40">
+        <span class="brand-text"><strong>Prime Racchette</strong><small>Circuito di tennistavolo</small></span>
+      </a>
+      <button class="icon-btn menu-btn" id="menu-btn" aria-label="Apri menu" aria-expanded="false" aria-controls="nav">☰</button>
+      <nav id="nav" class="nav">
+        <a href="#tappe" data-nav="tappe">Tappe</a>
+        <a href="#classifica" data-nav="classifica">Classifica</a>
+        <a href="#regolamento" data-nav="regolamento">Regolamento</a>
+        <span id="nav-utente"></span>
+      </nav>
+    </div>
+  </header>
+
+  <main id="app" tabindex="-1"></main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <strong>Circuito Prime Racchette</strong>
+        <p>Tornei di tennistavolo per ragazzi che hanno appena iniziato: fuori quadro o non classificati FITeT.</p>
+      </div>
+      <div class="footer-links">
+        <a href="#regolamento">Regolamento</a>
+        <a href="#privacy">Privacy</a>
+        <span id="footer-contatto"></span>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,215 @@
+import { sb, q, sessione, isAdmin, isResponsabile, elencoSocieta, elencoCategorie, categoriaSuggerita } from '../db.js';
+import { esc, $, $$, toast, modale, conferma, caricamento, vuoto, dataLunga, dataParti, iscrizioniAperte, messaggioErrore } from '../ui.js';
+
+const RUOLI = { genitore: 'Genitore', responsabile: 'Responsabile di società', admin: 'Organizzazione' };
+
+export async function area(app, _id, annullato) {
+  if (!sessione.user) { location.hash = '#accedi'; return; }
+  app.innerHTML = `<div class="wrap section">${caricamento()}</div>`;
+  const p = sessione.profilo || {};
+  const [societa, categorie, giocatori, tappe] = await Promise.all([
+    elencoSocieta(), elencoCategorie(),
+    q(sb.from('giocatori').select('*').order('cognome').order('nome')),
+    q(sb.from('tappe').select('*, tappe_categorie(categoria_id)').in('stato', isAdmin() ? ['aperta', 'chiusa', 'in_corso'] : ['aperta']).order('data')),
+  ]);
+  if (annullato()) return;
+  const ids = giocatori.map(g => g.id);
+  const iscrizioni = ids.length ? await q(sb.from('iscrizioni').select('*').in('giocatore_id', ids)) : [];
+  if (annullato()) return;
+  const nomeSoc = id => societa.find(s => s.id === id)?.nome || '—';
+
+  const avvisi = [];
+  if (p.ruolo === 'responsabile' && !p.approvato) avvisi.push(`<div class="alert alert-warn">Il tuo account da responsabile di <strong>${esc(nomeSoc(p.societa_id))}</strong> è in attesa di conferma da parte degli organizzatori. Intanto puoi aggiungere e iscrivere i giocatori che inserisci tu.</div>`);
+  if (!p.societa_id && p.ruolo !== 'admin') avvisi.push(`<div class="alert alert-warn">Non hai ancora indicato la tua società. <button class="link-btn" id="set-soc">Indicala ora</button></div>`);
+
+  const tappeVisibili = tappe.filter(t => isAdmin() || iscrizioniAperte(t));
+
+  app.innerHTML = `
+    <div class="wrap section">
+      <div class="area-head">
+        <div>
+          <p class="eyebrow-dark">${esc(RUOLI[p.ruolo] || '')}${p.societa_id ? ` · ${esc(nomeSoc(p.societa_id))}` : ''}</p>
+          <h1>Ciao ${esc(p.nome || '')}</h1>
+        </div>
+        <button class="btn btn-primary" id="nuovo-g">+ Aggiungi giocatore</button>
+      </div>
+      ${avvisi.join('')}
+
+      <section class="block">
+        <div class="section-head">
+          <h2>${isResponsabile() ? `Giocatori di ${esc(nomeSoc(p.societa_id))}` : isAdmin() ? 'Tutti i giocatori' : 'I tuoi giocatori'} <span class="count">${giocatori.length}</span></h2>
+          ${giocatori.length > 8 ? '<input type="search" id="cerca-g" class="search" placeholder="Cerca per nome" aria-label="Cerca giocatore">' : ''}
+        </div>
+        <div id="lista-g">${giocatori.length ? tabellaGiocatori(giocatori, nomeSoc, categorie) : vuoto('Nessun giocatore ancora', 'Aggiungi il primo giocatore per poterlo iscrivere alle tappe.', '<button class="btn btn-primary" data-nuovo>+ Aggiungi giocatore</button>')}</div>
+      </section>
+
+      <section class="block">
+        <h2>Iscrizioni alle tappe</h2>
+        <div id="lista-isc">${!tappeVisibili.length ? vuoto('Nessuna tappa con iscrizioni aperte', 'Quando gli organizzatori apriranno le iscrizioni a una tappa la troverai qui.') : !giocatori.length ? vuoto('Aggiungi prima un giocatore', 'Poi potrai iscriverlo alle tappe aperte.') : tappeVisibili.map(t => cardIscrizioni(t, giocatori, iscrizioni, categorie)).join('')}</div>
+      </section>
+    </div>`;
+
+  const ricarica = () => area(app, null, annullato);
+
+  // ---- giocatori
+  $$('#nuovo-g, [data-nuovo]').forEach(b => b.addEventListener('click', () => formGiocatore(null, societa, ricarica)));
+  $$('[data-modifica]').forEach(b => b.addEventListener('click', () => formGiocatore(giocatori.find(g => g.id === Number(b.dataset.modifica)), societa, ricarica)));
+  $$('[data-elimina]').forEach(b => b.addEventListener('click', async () => {
+    const g = giocatori.find(x => x.id === Number(b.dataset.elimina));
+    if (!await conferma('Eliminare il giocatore?', `${esc(g.nome)} ${esc(g.cognome)} verrà rimosso insieme alle sue iscrizioni e ai suoi risultati.`, `Elimina ${g.nome}`, true)) return;
+    try { await q(sb.from('giocatori').delete().eq('id', g.id)); toast('Giocatore eliminato.'); ricarica(); } catch (e) { toast(messaggioErrore(e), 'error'); }
+  }));
+  $('#cerca-g')?.addEventListener('input', e => {
+    const s = e.target.value.toLowerCase().trim();
+    $$('#lista-g tbody tr, #lista-isc tbody tr').forEach(tr => { tr.hidden = s && !tr.dataset.nome.includes(s); });
+  });
+  $('#set-soc')?.addEventListener('click', () => scegliSocieta(societa, ricarica));
+
+  // ---- iscrizioni
+  $$('[data-iscrivi]').forEach(b => b.addEventListener('click', async () => {
+    const [tappaId, gId] = b.dataset.iscrivi.split(':').map(Number);
+    const cat = Number($(`#cat-${tappaId}-${gId}`).value);
+    if (!cat) { toast('Scegli la categoria.', 'error'); return; }
+    b.disabled = true;
+    try {
+      await q(sb.from('iscrizioni').insert({ tappa_id: tappaId, giocatore_id: gId, categoria_id: cat }));
+      toast('Iscrizione registrata.');
+      ricarica();
+    } catch (e) { b.disabled = false; toast(messaggioErrore(e), 'error'); }
+  }));
+  $$('[data-ritira]').forEach(b => b.addEventListener('click', async () => {
+    const isc = iscrizioni.find(i => i.id === Number(b.dataset.ritira));
+    const g = giocatori.find(x => x.id === isc.giocatore_id);
+    if (!await conferma('Ritirare il giocatore?', `${esc(g.nome)} non sarà più iscritto a questa tappa.`, 'Ritira', true)) return;
+    try { await q(sb.from('iscrizioni').delete().eq('id', isc.id)); toast('Iscrizione ritirata.'); ricarica(); } catch (e) { toast(messaggioErrore(e), 'error'); }
+  }));
+}
+
+function tabellaGiocatori(giocatori, nomeSoc, categorie) {
+  return `<div class="table-scroll"><table class="table">
+    <thead><tr><th>Giocatore</th><th class="num">Anno</th><th>Società</th><th>Categoria</th><th class="actions"><span class="sr-only">Azioni</span></th></tr></thead>
+    <tbody>${giocatori.map(g => `
+      <tr data-nome="${esc((g.nome + ' ' + g.cognome).toLowerCase())}">
+        <td><strong>${esc(g.nome)} ${esc(g.cognome)}</strong>${g.sesso ? ` <small class="muted">${g.sesso}</small>` : ''}</td>
+        <td class="num">${g.anno_nascita || '–'}</td>
+        <td>${esc(nomeSoc(g.societa_id))}</td>
+        <td>${esc(categoriaSuggerita(categorie, g.anno_nascita)?.nome || '–')}</td>
+        <td class="actions">
+          <button class="btn btn-ghost btn-sm" data-modifica="${g.id}">Modifica</button>
+          <button class="icon-btn danger" data-elimina="${g.id}" aria-label="Elimina ${esc(g.nome)}" title="Elimina">✕</button>
+        </td>
+      </tr>`).join('')}</tbody></table></div>`;
+}
+
+function cardIscrizioni(t, giocatori, iscrizioni, categorie) {
+  const d = dataParti(t.data);
+  const cats = (t.tappe_categorie || []).map(tc => categorie.find(c => c.id === tc.categoria_id)).filter(Boolean).sort((a, b) => a.ordine - b.ordine);
+  const nIscritti = iscrizioni.filter(i => i.tappa_id === t.id).length;
+  const aperta = iscrizioniAperte(t);
+  return `
+    <article class="card isc-card">
+      <header class="isc-head">
+        <div class="tappa-data small" aria-hidden="true"><span class="g">${d.giorno}</span><span class="m">${d.mese}</span></div>
+        <div>
+          <h3><a href="#tappa-${t.id}">${esc(t.titolo)}</a></h3>
+          <p class="meta">${esc(dataLunga(t.data))} · ${esc(t.luogo || '')}${t.scadenza_iscrizioni ? ` · iscrizioni entro il ${esc(dataLunga(t.scadenza_iscrizioni))}` : ''}</p>
+          ${!aperta ? '<p class="meta"><span class="chip chip-warn">Iscrizioni chiuse: puoi ancora modificare come organizzatore</span></p>' : ''}
+        </div>
+        <span class="count" title="Tuoi giocatori iscritti">${nIscritti} iscritti</span>
+      </header>
+      ${!cats.length ? '<p class="muted">Categorie non ancora definite per questa tappa.</p>' : `
+      <div class="table-scroll"><table class="table compact">
+        <tbody>${giocatori.map(g => {
+          const mie = iscrizioni.filter(i => i.tappa_id === t.id && i.giocatore_id === g.id);
+          const sugg = categoriaSuggerita(cats, g.anno_nascita);
+          return `<tr data-nome="${esc((g.nome + ' ' + g.cognome).toLowerCase())}">
+            <td><strong>${esc(g.nome)} ${esc(g.cognome)}</strong></td>
+            <td class="isc-cell">${mie.length ? mie.map(i => `<span class="chip chip-ok">Iscritto · ${esc(categorie.find(c => c.id === i.categoria_id)?.nome || '')}</span> <button class="link-btn danger" data-ritira="${i.id}">Ritira</button>`).join(' ') : `
+              <label class="sr-only" for="cat-${t.id}-${g.id}">Categoria per ${esc(g.nome)}</label>
+              <select id="cat-${t.id}-${g.id}" class="select-sm">
+                ${cats.map(c => `<option value="${c.id}" ${sugg?.id === c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}
+              </select>
+              <button class="btn btn-primary btn-sm" data-iscrivi="${t.id}:${g.id}">Iscrivi</button>`}
+            </td></tr>`;
+        }).join('')}</tbody></table></div>`}
+    </article>`;
+}
+
+function formGiocatore(g, societa, fatto) {
+  const p = sessione.profilo || {};
+  const bloccata = isResponsabile() && !isAdmin();
+  const socDefault = g?.societa_id || p.societa_id || '';
+  const annoMax = new Date().getFullYear() - 4;
+  modale(g ? 'Modifica giocatore' : 'Nuovo giocatore', `
+    <form id="f-g" novalidate>
+      <div class="grid-2">
+        <div class="field"><label for="g-nome">Nome</label><input id="g-nome" value="${esc(g?.nome || '')}" required></div>
+        <div class="field"><label for="g-cognome">Cognome</label><input id="g-cognome" value="${esc(g?.cognome || '')}" required></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="g-anno">Anno di nascita</label><input id="g-anno" type="number" inputmode="numeric" min="2000" max="${annoMax}" value="${g?.anno_nascita || ''}" placeholder="es. 2015"></div>
+        <div class="field"><label for="g-sesso">Sesso</label>
+          <select id="g-sesso"><option value="">—</option><option value="M" ${g?.sesso === 'M' ? 'selected' : ''}>Maschile</option><option value="F" ${g?.sesso === 'F' ? 'selected' : ''}>Femminile</option></select>
+        </div>
+      </div>
+      <div class="field"><label for="g-soc">Società di appartenenza</label>
+        <select id="g-soc" ${bloccata ? 'disabled' : ''}>
+          <option value="">Scegli…</option>
+          ${societa.map(s => `<option value="${s.id}" ${Number(socDefault) === s.id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}
+        </select>
+        ${bloccata ? '<small class="hint">Come responsabile aggiungi giocatori della tua società.</small>' : ''}
+      </div>
+      <div class="field"><label for="g-note">Note <span class="opt">facoltativo</span></label><input id="g-note" value="${esc(g?.note || '')}"></div>
+      <p class="form-error" id="g-err" role="alert" hidden></p>
+      <div class="row-end">
+        <button type="button" class="btn btn-ghost" data-chiudi>Annulla</button>
+        <button type="submit" class="btn btn-primary">${g ? 'Salva modifiche' : 'Aggiungi giocatore'}</button>
+      </div>
+    </form>`, (el, chiudi) => {
+    el.querySelector('#f-g').addEventListener('submit', async e => {
+      e.preventDefault();
+      const err = el.querySelector('#g-err');
+      const dati = {
+        nome: el.querySelector('#g-nome').value.trim(),
+        cognome: el.querySelector('#g-cognome').value.trim(),
+        anno_nascita: Number(el.querySelector('#g-anno').value) || null,
+        sesso: el.querySelector('#g-sesso').value || null,
+        societa_id: Number(el.querySelector('#g-soc').value) || null,
+        note: el.querySelector('#g-note').value.trim() || null,
+      };
+      const manca = [];
+      if (!dati.nome) manca.push('nome');
+      if (!dati.cognome) manca.push('cognome');
+      if (!dati.societa_id) manca.push('società');
+      if (manca.length) { err.textContent = `Manca: ${manca.join(', ')}.`; err.hidden = false; return; }
+      if (dati.anno_nascita && (dati.anno_nascita < 2000 || dati.anno_nascita > annoMax)) { err.textContent = `L'anno di nascita deve essere tra il 2000 e il ${annoMax}.`; err.hidden = false; return; }
+      try {
+        if (g) await q(sb.from('giocatori').update(dati).eq('id', g.id));
+        else await q(sb.from('giocatori').insert(dati));
+        chiudi();
+        toast(g ? 'Modifiche salvate.' : 'Giocatore aggiunto.');
+        fatto();
+      } catch (ex) { err.textContent = messaggioErrore(ex); err.hidden = false; }
+    });
+  });
+}
+
+function scegliSocieta(societa, fatto) {
+  modale('La tua società', `
+    <form id="f-s">
+      <div class="field"><label for="s-soc">Società</label>
+        <select id="s-soc"><option value="">Scegli…</option>${societa.map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}</select></div>
+      <div class="row-end"><button type="button" class="btn btn-ghost" data-chiudi>Annulla</button><button class="btn btn-primary">Salva</button></div>
+    </form>`, (el, chiudi) => {
+    el.querySelector('#f-s').addEventListener('submit', async e => {
+      e.preventDefault();
+      const id = Number(el.querySelector('#s-soc').value);
+      if (!id) return;
+      try {
+        await q(sb.from('profili').update({ societa_id: id }).eq('id', sessione.user.id));
+        sessione.profilo.societa_id = id;
+        chiudi(); fatto();
+      } catch (ex) { toast(messaggioErrore(ex), 'error'); }
+    });
+  });
+}
