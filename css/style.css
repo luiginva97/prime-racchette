@@ -533,3 +533,4 @@ body.poster-mode { background: #e9e9e6; }
 .actions .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 300px; margin-left: auto; }
 .cat-ora input[type=time] { min-width: 0; }
 @media (min-width: 521px) { .cat-ora { grid-template-columns: auto 1fr 136px; } }
+.passi-nota { margin: 14px 0 0; }

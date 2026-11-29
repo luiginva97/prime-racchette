@@ -64,9 +64,9 @@ export async function accedi(app) {
   app.innerHTML = `
     <div class="wrap">
       <section class="login-shell">
-        ${lato('Prime<br>Racchette', 'L\'area riservata del circuito: qui le società inseriscono i giocatori, li iscrivono alle tappe e seguono gironi e risultati.')}
+        ${lato('Prime<br>Racchette', 'Qui genitori e società iscrivono i ragazzi alle tappe del circuito e seguono gironi, tabelloni e classifica.')}
         <section class="login-panel">
-          <div class="login-heading"><span class="eyebrow-dark">Area società</span><h2>Accedi</h2><p>Usa l'email e la password con cui ti sei registrato.</p></div>
+          <div class="login-heading"><span class="eyebrow-dark">Area riservata</span><h2>Accedi</h2><p>Usa l'email e la password con cui ti sei registrato.</p></div>
           <form id="f-login" novalidate>
             <div class="field"><label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" placeholder="nome@esempio.it" required></div>
             ${campoPassword('l-pass', 'Password', 'current-password', 'placeholder="Inserisci la password" required')}</div>
@@ -132,13 +132,15 @@ export async function registrati(app) {
   const [societa, imp] = await Promise.all([elencoSocieta(), impostazioni(), caricaLoghi()]);
   const solo = imp.solo_societa;
   const R = '<span class="req" aria-hidden="true">*</span>';
+  const RESP = `<label class="choice"><input type="radio" name="ruolo" value="responsabile" ${solo ? 'checked' : ''}><span><strong>Responsabile o dirigente di società</strong><small>Iscrivo alle tappe tutti i giocatori della mia società</small></span></label>`;
+  const GEN = `<label class="choice"><input type="radio" name="ruolo" value="genitore" ${solo ? '' : 'checked'}><span><strong>Genitore</strong><small>${solo ? 'Inserisco i dati di mio figlio: alle tappe lo iscrive la sua società' : 'Iscrivo mio figlio o mia figlia alle tappe'}</small></span></label>`;
   app.innerHTML = `
     <div class="wrap">
       <section class="login-shell wide">
         ${lato('Crea il tuo account', solo
           ? 'Ai tornei iscrivono le società. Se sei il responsabile o un dirigente, registrati qui: dopo il controllo degli organizzatori potrai iscrivere i tuoi ragazzi.'
-          : 'Registrati per inserire i giocatori e iscriverli alle tappe del circuito.',
-          ['I giocatori si inseriscono una volta per tutta la stagione', 'Ogni tappa si iscrive in pochi clic, fino alla chiusura', 'Gironi, tabelloni e classifica si seguono dal sito'])}
+          : 'Registrati per inserire i dati di tuo figlio e iscriverlo alle tappe del circuito. Se sei il responsabile di una società, puoi iscrivere tutti i tuoi giocatori.',
+          ['I dati si inseriscono una volta per tutta la stagione', 'Ogni tappa si iscrive in pochi clic, fino alla chiusura', 'Gironi, tabelloni e classifica si seguono dal sito'])}
         <section class="login-panel">
           <div class="login-heading"><span class="eyebrow-dark">Nuovo account</span><h2>Registrati</h2><p>Ci vuole un minuto. Riceverai un'email per confermare l'indirizzo.</p></div>
           <p class="required-note">${R} Campi obbligatori.</p>
@@ -146,8 +148,8 @@ export async function registrati(app) {
             <fieldset class="field">
               <legend>Chi sei? ${R}</legend>
               <div class="choice-row">
-                <label class="choice"><input type="radio" name="ruolo" value="responsabile" ${solo ? 'checked' : ''}><span><strong>Responsabile o dirigente di società</strong><small>Iscrivo alle tappe i giocatori della mia società</small></span></label>
-                <label class="choice"><input type="radio" name="ruolo" value="genitore" ${solo ? '' : 'checked'}><span><strong>Genitore</strong><small>${solo ? 'Inserisco i dati di mio figlio: alle tappe lo iscrive la sua società' : 'Iscrivo mio figlio o mia figlia alle tappe'}</small></span></label>
+                ${solo ? RESP : GEN}
+                ${solo ? GEN : RESP}
               </div>
             </fieldset>
             <div class="grid-2">
@@ -175,7 +177,7 @@ export async function registrati(app) {
             </div>
             ${campoPassword('r-pass', `Password ${R}`, 'new-password', 'aria-describedby="password-help" required')}${aiutoPassword()}</div>
             ${campoPassword('r-pass2', `Ripeti password ${R}`, 'new-password', 'aria-describedby="password-match" required')}<div id="password-match" class="password-match" aria-live="polite">Ripeti la password per verificarla.</div></div>
-            <label class="check"><input type="checkbox" id="r-privacy"> <span>Ho letto l'<a href="#privacy" target="_blank">informativa privacy</a>. Sono il responsabile della società indicata, oppure il genitore o tutore del giocatore.</span></label>
+            <label class="check"><input type="checkbox" id="r-privacy"> <span>Ho letto l'<a href="#privacy" target="_blank">informativa privacy</a>. Sono il genitore o tutore del giocatore, oppure il responsabile della società indicata.</span></label>
             <p class="form-error" id="r-err" role="alert" hidden></p>
             <button class="btn login-submit" type="submit">Crea account <span aria-hidden="true">→</span></button>
           </form>
@@ -190,6 +192,7 @@ export async function registrati(app) {
   const ruolo = () => document.querySelector('input[name=ruolo]:checked').value;
   const etichettaSoc = () => { $('#r-soc-label').innerHTML = `${ruolo() === 'genitore' ? 'Società di tuo figlio' : 'La tua società'} ${R}`; };
   document.querySelectorAll('input[name=ruolo]').forEach(r => r.addEventListener('change', etichettaSoc));
+  etichettaSoc();
 
   const err = $('#r-err');
   const mostraErr = m => { err.textContent = m; err.hidden = false; };

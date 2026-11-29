@@ -49,7 +49,7 @@ export async function home(app, _id, annullato) {
           <h1>${esc(NOME_CIRCUITO)}</h1>
           <p class="lead">Tornei di tennistavolo per ragazze e ragazzi che stanno iniziando: la prima esperienza di gara, contro avversari del proprio livello, in un ambiente sereno.</p>
           <div class="hero-cta">
-            <a class="btn btn-lg" href="${sessione.user ? '#area' : '#accedi'}">Iscrivi i tuoi giocatori <span aria-hidden="true">→</span></a>
+            <a class="btn btn-lg" href="${sessione.user ? '#area' : '#registrati'}">Iscrivi tuo figlio <span aria-hidden="true">→</span></a>
             <a class="btn btn-ghost-light btn-lg" href="#tappe">Calendario</a>
           </div>
           <p style="margin:26px 0 0"><span class="hero-season">Stagione ${esc(STAGIONE)}</span></p>
@@ -73,12 +73,9 @@ export async function home(app, _id, annullato) {
 
     <section class="band">
       <div class="wrap section">
-        <h2>Come si iscrive una società</h2>
-        <ol class="steps">
-          <li><strong>Il responsabile crea l'account</strong><span>Si registra sul sito come responsabile della società. Gli organizzatori controllano e abilitano l'account.</span></li>
-          <li><strong>Inserisce i giocatori</strong><span>Nome, cognome, anno di nascita e situazione FITeT. Si fa una volta sola, vale per tutta la stagione.</span></li>
-          <li><strong>Li iscrive alle tappe</strong><span>Per ogni prova sceglie chi gioca, entro la chiusura delle iscrizioni. La categoria viene proposta in base all'anno di nascita.</span></li>
-        </ol>
+        <h2 id="passi-titolo">Come iscrivere tuo figlio</h2>
+        <ol class="steps" id="passi"></ol>
+        <p class="muted passi-nota" id="passi-nota"></p>
       </div>
     </section>
 
@@ -97,8 +94,17 @@ export async function home(app, _id, annullato) {
       </div>
     </section>`;
 
-  const [tappe, categorie, societa] = await Promise.all([caricaTappe(), elencoCategorie(), elencoSocieta()]);
+  const [tappe, categorie, societa, imp] = await Promise.all([caricaTappe(), elencoCategorie(), elencoSocieta(), impostazioni()]);
   if (annullato()) return;
+  const passi = [
+    ['Crea un account', 'Registrati come genitore con la tua email: ci vuole un minuto.'],
+    ['Inserisci i dati di tuo figlio', 'Nome, cognome, anno di nascita, società in cui gioca e situazione FITeT. Lo fai una volta sola, vale per tutta la stagione.'],
+    imp.solo_societa
+      ? ['La società lo iscrive alle tappe', 'Il responsabile della sua società vede i dati e lo iscrive alle prove, entro la chiusura delle iscrizioni.']
+      : ['Iscrivilo alle tappe', 'Scegli a quali prove partecipa, entro la chiusura delle iscrizioni. La categoria viene proposta in base all\'anno di nascita.'],
+  ];
+  $('#passi').innerHTML = passi.map(([t, d]) => `<li><strong>${t}</strong><span>${d}</span></li>`).join('');
+  $('#passi-nota').innerHTML = 'Sei il responsabile di una società? Registrati come responsabile: potrai iscrivere tutti i tuoi giocatori dallo stesso account.';
   const oggi = oggiISO();
   const future = tappe.filter(t => t.data >= oggi);
   const prossima = future[0];
@@ -184,9 +190,9 @@ export async function tappa(app, id, annullato) {
           ${t.pagamento ? `<p class="note"><strong>Pagamento.</strong> <span class="selectable">${esc(t.pagamento)}</span></p>` : ''}
           ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
           ${t.contatto ? `<p class="note">Informazioni: <span class="selectable">${linkContatto(t.contatto)}</span></p>` : ''}
-          ${testoChiusura(t) ? `<p class="chiusura">${esc(testoChiusura(t))}${aperte ? ' A iscrivere i giocatori sono i responsabili delle società.' : ''}</p>` : ''}
+          ${testoChiusura(t) ? `<p class="chiusura">${esc(testoChiusura(t))}${aperte && imp.solo_societa ? ' A iscrivere i giocatori sono i responsabili delle società.' : ''}</p>` : ''}
           <div class="hero-cta">
-            ${aperte ? `<a class="btn btn-lg" href="${sessione.user ? '#area' : '#accedi'}">Iscrivi i tuoi giocatori</a>` : ''}
+            ${aperte ? `<a class="btn btn-lg" href="${sessione.user ? '#area' : '#accedi'}">${imp.solo_societa ? 'Iscrivi i tuoi giocatori' : 'Iscrivi tuo figlio'}</a>` : ''}
             ${isPdf ? `<a class="btn btn-ghost" href="${esc(t.locandina_url)}" target="_blank" rel="noopener">Apri la locandina (PDF)</a>` : ''}
             ${!t.locandina_url ? `<a class="btn btn-ghost" href="#locandina-${t.id}">Locandina da stampare o condividere</a>` : ''}
           </div>

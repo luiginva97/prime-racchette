@@ -64,7 +64,7 @@ export const STATI_FITET = {
 
 let cacheImpostazioni = null;
 export async function impostazioni(forza = false) {
-  if (!cacheImpostazioni || forza) cacheImpostazioni = (await q(sb.from('impostazioni').select('*').eq('id', 1).maybeSingle())) || { solo_societa: true };
+  if (!cacheImpostazioni || forza) cacheImpostazioni = (await q(sb.from('impostazioni').select('*').eq('id', 1).maybeSingle())) || { solo_societa: false };
   return cacheImpostazioni;
 }
 
