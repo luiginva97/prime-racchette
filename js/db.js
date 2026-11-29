@@ -57,9 +57,9 @@ export async function elencoCategorie(forza = false) {
 
 export const STATI_FITET = {
   non_tesserato: 'Non tesserato FITeT',
-  non_classificato: 'Tesserato, non classificato',
-  fuori_quadro: 'Tesserato, fuori quadro',
-  classificato: 'Tesserato con classifica',
+  non_classificato: 'Tesserato FITeT senza classifica',
+  fuori_quadro: 'Tesserato FITeT fuori quadro',
+  classificato: 'Tesserato FITeT con classifica',
 };
 
 let cacheImpostazioni = null;

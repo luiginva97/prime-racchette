@@ -64,19 +64,19 @@ export async function accedi(app) {
   app.innerHTML = `
     <div class="wrap">
       <section class="login-shell">
-        ${lato('Prime<br>Racchette', 'Lo spazio delle società del circuito: iscrizioni alle tappe, giocatori, gironi e risultati in un unico posto.')}
+        ${lato('Prime<br>Racchette', 'L\'area riservata del circuito: qui le società inseriscono i giocatori, li iscrivono alle tappe e seguono gironi e risultati.')}
         <section class="login-panel">
-          <div class="login-heading"><span class="eyebrow-dark">Area società</span><h2>Bentornato!</h2><p>Accedi per gestire giocatori e iscrizioni.</p></div>
+          <div class="login-heading"><span class="eyebrow-dark">Area società</span><h2>Accedi</h2><p>Usa l'email e la password con cui ti sei registrato.</p></div>
           <form id="f-login" novalidate>
             <div class="field"><label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" placeholder="nome@esempio.it" required></div>
             ${campoPassword('l-pass', 'Password', 'current-password', 'placeholder="Inserisci la password" required')}</div>
             <p class="form-error" id="l-err" role="alert" hidden></p>
             <button class="btn login-submit" type="submit">Accedi <span aria-hidden="true">→</span></button>
           </form>
-          <div class="login-divider">Prima volta?</div>
-          <a class="btn btn-soft register-btn" href="#registrati">Registra la tua società</a>
+          <div class="login-divider">Non hai ancora un account?</div>
+          <a class="btn btn-soft register-btn" href="#registrati">Crea un account</a>
           <button class="forgot-link" type="button" id="l-reset">Password dimenticata?</button>
-          <p class="login-note">Gli account dei responsabili di società vengono abilitati dagli organizzatori del circuito.</p>
+          <p class="login-note">Problemi ad accedere? Scrivi agli organizzatori: trovi il contatto in fondo alla pagina.</p>
         </section>
       </section>
     </div>`;
@@ -97,10 +97,10 @@ export async function accedi(app) {
   });
   $('#l-reset').addEventListener('click', async () => {
     const email = $('#l-email').value.trim();
-    if (!email) { mostraErr('Scrivi la tua email nel campo qui sopra, poi premi di nuovo "Password dimenticata?".'); $('#l-email').focus(); return; }
+    if (!email) { mostraErr('Scrivi prima la tua email qui sopra, poi premi di nuovo "Password dimenticata?".'); $('#l-email').focus(); return; }
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: urlRitorno() });
     if (error) return mostraErr(messaggioErrore(error));
-    toast('Ti abbiamo inviato un\'email per reimpostare la password.');
+    toast('Fatto: controlla la posta, ti abbiamo mandato il link per scegliere una nuova password.');
   });
 }
 
@@ -135,19 +135,19 @@ export async function registrati(app) {
   app.innerHTML = `
     <div class="wrap">
       <section class="login-shell wide">
-        ${lato('Registra la tua società', solo
-          ? 'Le iscrizioni alle tappe le fanno i responsabili delle società. Crea il tuo account: dopo l\'abilitazione potrai iscrivere i tuoi ragazzi.'
-          : 'Crea il tuo account per inserire i giocatori e iscriverli alle tappe.',
-          ['Inserisci i ragazzi una volta sola', 'Iscrivili alle tappe entro la chiusura', 'Segui gironi, tabelloni e classifica'])}
+        ${lato('Crea il tuo account', solo
+          ? 'Ai tornei iscrivono le società. Se sei il responsabile o un dirigente, registrati qui: dopo il controllo degli organizzatori potrai iscrivere i tuoi ragazzi.'
+          : 'Registrati per inserire i giocatori e iscriverli alle tappe del circuito.',
+          ['I giocatori si inseriscono una volta per tutta la stagione', 'Ogni tappa si iscrive in pochi clic, fino alla chiusura', 'Gironi, tabelloni e classifica si seguono dal sito'])}
         <section class="login-panel">
-          <div class="login-heading"><span class="eyebrow-dark">Nuovo account</span><h2>Richiedi accesso</h2><p>Gli organizzatori approveranno l'account da responsabile.</p></div>
+          <div class="login-heading"><span class="eyebrow-dark">Nuovo account</span><h2>Registrati</h2><p>Ci vuole un minuto. Riceverai un'email per confermare l'indirizzo.</p></div>
           <p class="required-note">${R} Campi obbligatori.</p>
           <form id="f-reg" novalidate>
             <fieldset class="field">
-              <legend>Ti registri come ${R}</legend>
+              <legend>Chi sei? ${R}</legend>
               <div class="choice-row">
-                <label class="choice"><input type="radio" name="ruolo" value="responsabile" ${solo ? 'checked' : ''}><span><strong>Responsabile di società</strong><small>Iscrivo i ragazzi della mia società</small></span></label>
-                <label class="choice"><input type="radio" name="ruolo" value="genitore" ${solo ? '' : 'checked'}><span><strong>Genitore</strong><small>${solo ? 'Inserisco i dati di mio figlio: lo iscrive la società' : 'Iscrivo mio figlio o mia figlia'}</small></span></label>
+                <label class="choice"><input type="radio" name="ruolo" value="responsabile" ${solo ? 'checked' : ''}><span><strong>Responsabile o dirigente di società</strong><small>Iscrivo alle tappe i giocatori della mia società</small></span></label>
+                <label class="choice"><input type="radio" name="ruolo" value="genitore" ${solo ? '' : 'checked'}><span><strong>Genitore</strong><small>${solo ? 'Inserisco i dati di mio figlio: alle tappe lo iscrive la sua società' : 'Iscrivo mio figlio o mia figlia alle tappe'}</small></span></label>
               </div>
             </fieldset>
             <div class="grid-2">
@@ -156,25 +156,28 @@ export async function registrati(app) {
             </div>
             <div class="grid-2">
               <div class="field"><label for="r-email">Email ${R}</label><input id="r-email" type="email" autocomplete="email" maxlength="254" required></div>
-              <div class="field"><label for="r-tel">Telefono <span class="opt">facoltativo</span></label><input id="r-tel" type="tel" autocomplete="tel"></div>
+              <div class="field"><label for="r-tel">Telefono <span class="opt">facoltativo</span></label><input id="r-tel" type="tel" autocomplete="tel"><small class="hint">Lo vedono solo gli organizzatori, per contattarti se serve</small></div>
             </div>
             <div class="field">
-              <label for="r-soc">Società ${R}</label>
+              <label for="r-soc" id="r-soc-label">La tua società ${R}</label>
               <select id="r-soc" required>
                 <option value="">Scegli la società…</option>
                 ${societa.map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}
-                <option value="nuova">La mia società non è in elenco</option>
+                <option value="nuova">Non è in elenco</option>
               </select>
             </div>
-            <div class="grid-2" id="r-nuova" hidden>
-              <div class="field"><label for="r-soc-nome">Nome della società ${R}</label><input id="r-soc-nome"></div>
-              <div class="field"><label for="r-soc-citta">Città</label><input id="r-soc-citta"></div>
+            <div id="r-nuova" hidden>
+              <div class="grid-2">
+                <div class="field"><label for="r-soc-nome">Nome della società ${R}</label><input id="r-soc-nome" placeholder="es. ASD Tennistavolo…"></div>
+                <div class="field"><label for="r-soc-citta">Città <span class="opt">facoltativa</span></label><input id="r-soc-citta"></div>
+              </div>
+              <p class="hint">Gli organizzatori la aggiungono all'elenco dopo un controllo.</p>
             </div>
             ${campoPassword('r-pass', `Password ${R}`, 'new-password', 'aria-describedby="password-help" required')}${aiutoPassword()}</div>
             ${campoPassword('r-pass2', `Ripeti password ${R}`, 'new-password', 'aria-describedby="password-match" required')}<div id="password-match" class="password-match" aria-live="polite">Ripeti la password per verificarla.</div></div>
-            <label class="check"><input type="checkbox" id="r-privacy"> <span>Ho letto l'<a href="#privacy" target="_blank">informativa privacy</a> e dichiaro di essere responsabile autorizzato della società o genitore/tutore del giocatore.</span></label>
+            <label class="check"><input type="checkbox" id="r-privacy"> <span>Ho letto l'<a href="#privacy" target="_blank">informativa privacy</a>. Sono il responsabile della società indicata, oppure il genitore o tutore del giocatore.</span></label>
             <p class="form-error" id="r-err" role="alert" hidden></p>
-            <button class="btn login-submit" type="submit">Invia richiesta <span aria-hidden="true">→</span></button>
+            <button class="btn login-submit" type="submit">Crea account <span aria-hidden="true">→</span></button>
           </form>
           <a class="forgot-link" href="#accedi">Hai già un account? Accedi</a>
         </section>
@@ -185,6 +188,8 @@ export async function registrati(app) {
   collegaRegole(app, 'r-pass', 'r-pass2');
   $('#r-soc').addEventListener('change', e => { $('#r-nuova').hidden = e.target.value !== 'nuova'; });
   const ruolo = () => document.querySelector('input[name=ruolo]:checked').value;
+  const etichettaSoc = () => { $('#r-soc-label').innerHTML = `${ruolo() === 'genitore' ? 'Società di tuo figlio' : 'La tua società'} ${R}`; };
+  document.querySelectorAll('input[name=ruolo]').forEach(r => r.addEventListener('change', etichettaSoc));
 
   const err = $('#r-err');
   const mostraErr = m => { err.textContent = m; err.hidden = false; };
@@ -194,18 +199,18 @@ export async function registrati(app) {
     const v = id => $(id).value.trim();
     const soc = $('#r-soc').value;
     const mancanti = [];
-    if (!v('#r-nome')) mancanti.push('nome');
-    if (!v('#r-cognome')) mancanti.push('cognome');
+    if (!v('#r-nome')) mancanti.push('il nome');
+    if (!v('#r-cognome')) mancanti.push('il cognome');
     if (!/^\S+@\S+\.\S+$/.test(v('#r-email'))) mancanti.push('un\'email valida');
     if (!soc) mancanti.push('la società');
     if (soc === 'nuova' && !v('#r-soc-nome')) mancanti.push('il nome della società');
-    if (mancanti.length) return mostraErr(`Manca: ${mancanti.join(', ')}.`);
-    if (!passwordValida($('#r-pass').value)) return mostraErr('La password non rispetta ancora tutti i requisiti indicati.');
+    if (mancanti.length) return mostraErr(`Per continuare inserisci ${mancanti.join(', ')}.`);
+    if (!passwordValida($('#r-pass').value)) return mostraErr('La password è troppo semplice: guarda i requisiti sotto il campo, quelli in verde sono a posto.');
     if ($('#r-pass').value !== $('#r-pass2').value) return mostraErr('Le due password non coincidono.');
-    if (!$('#r-privacy').checked) return mostraErr('Per continuare spunta la dichiarazione sulla privacy.');
+    if (!$('#r-privacy').checked) return mostraErr('Spunta la casella sulla privacy per creare l\'account.');
 
     const btn = $('#f-reg button[type=submit]');
-    inviando(btn, true, 'Invio in corso…');
+    inviando(btn, true, 'Creazione account…');
     const { data, error } = await sb.auth.signUp({
       email: v('#r-email'),
       password: $('#r-pass').value,
@@ -225,10 +230,10 @@ export async function registrati(app) {
     if (data.session) { location.hash = '#area'; return; }
     app.innerHTML = `
       <div class="wrap"><div class="card login-done">
-        <span class="eyebrow-dark">Richiesta inviata</span>
-        <h2>Controlla la tua email</h2>
-        <p>Abbiamo inviato un link di conferma a <strong>${esc(data.user?.email || '')}</strong>. Aprilo per attivare l'account.</p>
-        <p class="muted">${ruolo() === 'responsabile' ? 'Dopo la conferma potrai inserire i giocatori; potrai iscriverli alle tappe appena gli organizzatori avranno abilitato il tuo account.' : 'Dopo la conferma potrai inserire i dati di tuo figlio.'} Non trovi l'email? Guarda anche nello spam.</p>
+        <span class="eyebrow-dark">Account creato</span>
+        <h2>Ultimo passo: conferma l'email</h2>
+        <p>Ti abbiamo scritto a <strong>${esc(data.user?.email || '')}</strong>. Apri il messaggio e premi il link di conferma, poi accedi.</p>
+        <p class="muted">${ruolo() === 'responsabile' ? 'Puoi subito inserire i giocatori. Potrai iscriverli alle tappe appena un organizzatore abilita il tuo account.' : solo ? 'Potrai inserire i dati di tuo figlio o tua figlia. L\'iscrizione alle tappe la fa il responsabile della sua società.' : 'Potrai inserire i dati di tuo figlio o tua figlia e iscriverlo alle tappe.'} Non trovi l'email? Controlla anche nello spam.</p>
         <a class="btn" href="#accedi">Torna all'accesso</a>
       </div></div>`;
   });
@@ -239,9 +244,9 @@ export async function nuovaPassword(app) {
   app.innerHTML = `
     <div class="wrap">
       <section class="login-shell">
-        ${lato('Nuova password', 'Scegli una nuova password per il tuo account del circuito.')}
+        ${lato('Nuova password', 'Scegli una nuova password: da ora accederai con questa.')}
         <section class="login-panel">
-          <div class="login-heading"><span class="eyebrow-dark">Recupero accesso</span><h2>Imposta la password</h2></div>
+          <div class="login-heading"><span class="eyebrow-dark">Recupero accesso</span><h2>Scegli la nuova password</h2></div>
           <form id="f-np" novalidate>
             ${campoPassword('np-pass', 'Nuova password', 'new-password', 'aria-describedby="password-help"')}${aiutoPassword()}</div>
             ${campoPassword('np-pass2', 'Ripeti password', 'new-password')}<div id="password-match" class="password-match" aria-live="polite">Ripeti la password per verificarla.</div></div>
@@ -256,11 +261,11 @@ export async function nuovaPassword(app) {
   $('#f-np').addEventListener('submit', async e => {
     e.preventDefault();
     const p = $('#np-pass').value, err = $('#np-err');
-    if (!passwordValida(p)) { err.textContent = 'La password non rispetta ancora tutti i requisiti indicati.'; err.hidden = false; return; }
+    if (!passwordValida(p)) { err.textContent = 'La password è troppo semplice: guarda i requisiti sotto il campo.'; err.hidden = false; return; }
     if (p !== $('#np-pass2').value) { err.textContent = 'Le due password non coincidono.'; err.hidden = false; return; }
     const { error } = await sb.auth.updateUser({ password: p });
     if (error) { err.textContent = messaggioErrore(error); err.hidden = false; return; }
-    toast('Password aggiornata.');
+    toast('Password cambiata. Sei dentro.');
     location.hash = '#area';
   });
 }

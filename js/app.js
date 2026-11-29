@@ -43,7 +43,7 @@ function aggiornaNav(nome) {
       location.hash = '#home';
     });
   } else {
-    u.innerHTML = `<a href="#accedi" data-nav="accedi">Accedi</a><a href="#registrati" class="nav-cta" data-nav="registrati">Registra la società</a>`;
+    u.innerHTML = `<a href="#accedi" data-nav="accedi">Accedi</a><a href="#registrati" class="nav-cta" data-nav="registrati">Crea account</a>`;
   }
   $$('[data-nav]', u).forEach(a => a.classList.toggle('active', a.dataset.nav === nome));
 }

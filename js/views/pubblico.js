@@ -47,10 +47,10 @@ export async function home(app, _id, annullato) {
         <div class="hero-text">
           <span class="eyebrow">Circuito giovanile di tennistavolo</span>
           <h1>${esc(NOME_CIRCUITO)}</h1>
-          <p class="lead">I tornei per chi ha appena preso in mano la racchetta. Ragazzi fuori quadro o non ancora classificati, le società della zona, una classifica che si costruisce tappa dopo tappa.</p>
+          <p class="lead">Tornei di tennistavolo per ragazze e ragazzi che stanno iniziando: la prima esperienza di gara, contro avversari del proprio livello, in un ambiente sereno.</p>
           <div class="hero-cta">
-            <a class="btn btn-lg" href="${sessione.user ? '#area' : '#accedi'}">Area società <span aria-hidden="true">→</span></a>
-            <a class="btn btn-ghost-light btn-lg" href="#tappe">Vedi le tappe</a>
+            <a class="btn btn-lg" href="${sessione.user ? '#area' : '#accedi'}">Iscrivi i tuoi giocatori <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost-light btn-lg" href="#tappe">Calendario</a>
           </div>
           <p style="margin:26px 0 0"><span class="hero-season">Stagione ${esc(STAGIONE)}</span></p>
         </div>
@@ -73,11 +73,11 @@ export async function home(app, _id, annullato) {
 
     <section class="band">
       <div class="wrap section">
-        <h2>Come ci si iscrive</h2>
+        <h2>Come si iscrive una società</h2>
         <ol class="steps">
-          <li><strong>La società crea l'account</strong><span>Il responsabile si registra e viene abilitato dagli organizzatori.</span></li>
-          <li><strong>Inserisce i ragazzi</strong><span>Nome, cognome, anno di nascita e situazione FITeT: non classificato o fuori quadro.</span></li>
-          <li><strong>Li iscrive alle tappe</strong><span>Sceglie le date e la categoria entro la chiusura delle iscrizioni. La classifica viene verificata dagli organizzatori.</span></li>
+          <li><strong>Il responsabile crea l'account</strong><span>Si registra sul sito come responsabile della società. Gli organizzatori controllano e abilitano l'account.</span></li>
+          <li><strong>Inserisce i giocatori</strong><span>Nome, cognome, anno di nascita e situazione FITeT. Si fa una volta sola, vale per tutta la stagione.</span></li>
+          <li><strong>Li iscrive alle tappe</strong><span>Per ogni prova sceglie chi gioca, entro la chiusura delle iscrizioni. La categoria viene proposta in base all'anno di nascita.</span></li>
         </ol>
       </div>
     </section>
@@ -85,14 +85,15 @@ export async function home(app, _id, annullato) {
     <section class="wrap section two-col">
       <div>
         <h2>Chi può giocare</h2>
-        <p>Il circuito è pensato per ragazzi alle prime gare: atleti <strong>fuori quadro</strong> nella classifica federale FITeT oppure <strong>non classificati</strong>. L'obiettivo è giocare tante partite contro avversari dello stesso livello, divertirsi e fare esperienza.</p>
-        <p>Ogni tappa si gioca prima a gironi e poi a tabellone a eliminazione diretta. I punti di ogni tappa valgono per la classifica finale del circuito.</p>
+        <p>Il circuito è per chi non ha ancora esperienza di tornei ufficiali, o partecipa poco alle gare FITeT e CSI.</p>
+        <p>Possono giocare i ragazzi <strong>non tesserati FITeT</strong> e i <strong>tesserati fuori quadro</strong>. Chi ha una classifica FITeT non può partecipare.</p>
+        <p>In ogni tappa si gioca prima a gironi, poi a tabellone a eliminazione diretta: così tutti fanno diverse partite. I punti di ogni prova formano la classifica del Grand Prix, premiata a fine circuito.</p>
         <a class="btn btn-ghost" href="#regolamento">Leggi il regolamento</a>
       </div>
       <div class="card">
         <span class="eyebrow-dark">Società partecipanti</span>
         <ul class="plain-list" id="lista-societa"><li class="muted">Caricamento…</li></ul>
-        <p class="muted">Per informazioni: <span class="selectable">${esc(EMAIL_CONTATTO)}</span></p>
+        <p class="muted">Informazioni: <span class="selectable">${esc(EMAIL_CONTATTO)}</span></p>
       </div>
     </section>`;
 
@@ -123,7 +124,7 @@ export async function home(app, _id, annullato) {
       <p>${esc(prossima.luogo || '')}</p>
       ${statoChip(prossima)}
       <a class="btn btn-light" href="#tappa-${prossima.id}">Dettagli della tappa</a>`;
-  })() : `<p class="eyebrow">Prossima tappa</p><h2>Date in arrivo</h2><p>Il calendario della stagione sarà pubblicato a breve.</p>`;
+  })() : `<p class="eyebrow">Prossima tappa</p><h2>Date in arrivo</h2><p>Stiamo definendo il calendario della stagione: torna a trovarci presto.</p>`;
 
   const daMostrare = future.length ? future.slice(0, 4) : tappe.slice(-4);
   $('#lista-tappe').innerHTML = daMostrare.length
@@ -183,9 +184,9 @@ export async function tappa(app, id, annullato) {
           ${t.pagamento ? `<p class="note"><strong>Pagamento.</strong> <span class="selectable">${esc(t.pagamento)}</span></p>` : ''}
           ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
           ${t.contatto ? `<p class="note">Informazioni: <span class="selectable">${linkContatto(t.contatto)}</span></p>` : ''}
-          ${testoChiusura(t) ? `<p class="chiusura">${esc(testoChiusura(t))}${aperte ? ' Le iscrizioni le fanno i responsabili delle società.' : ''}</p>` : ''}
+          ${testoChiusura(t) ? `<p class="chiusura">${esc(testoChiusura(t))}${aperte ? ' A iscrivere i giocatori sono i responsabili delle società.' : ''}</p>` : ''}
           <div class="hero-cta">
-            ${aperte ? `<a class="btn btn-lg" href="${sessione.user ? '#area' : '#accedi'}">Area società: iscrivi i giocatori</a>` : ''}
+            ${aperte ? `<a class="btn btn-lg" href="${sessione.user ? '#area' : '#accedi'}">Iscrivi i tuoi giocatori</a>` : ''}
             ${isPdf ? `<a class="btn btn-ghost" href="${esc(t.locandina_url)}" target="_blank" rel="noopener">Apri la locandina (PDF)</a>` : ''}
             ${!t.locandina_url ? `<a class="btn btn-ghost" href="#locandina-${t.id}">Locandina da stampare o condividere</a>` : ''}
           </div>
