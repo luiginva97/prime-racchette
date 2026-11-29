@@ -1,27 +1,40 @@
-import { sb, q, sessione, elencoSocieta, elencoCategorie, nomiPubblici } from '../db.js';
-import { esc, dataParti, dataLunga, dataBreve, statoChip, iscrizioniAperte, testoChiusura, caricamento, vuoto, oggiISO, $, $$ } from '../ui.js';
+import { sb, q, sessione, elencoSocieta, elencoCategorie, nomiPubblici, impostazioni } from '../db.js';
+import { esc, organizzatrici, dataParti, dataLunga, dataBreve, statoChip, iscrizioniAperte, testoChiusura, caricamento, vuoto, oggiISO, $, $$ } from '../ui.js';
 import { NOME_CIRCUITO, STAGIONE, SOCIETA_PROMOTRICE, EMAIL_CONTATTO } from '../config.js';
 import { renderGara } from './gara.js';
 import { TABELLA_PUNTI, PUNTI_PARTECIPAZIONE } from '../torneo.js';
 
+/** Categorie della tappa con il loro orario, ordinate per orario. */
+export function categorieTappa(t, categorie) {
+  return (t.tappe_categorie || []).map(tc => { const c = categorie.find(x => x.id === tc.categoria_id); return c && { ...c, ora: tc.ora }; })
+    .filter(Boolean).sort((a, b) => (a.ora || '99').localeCompare(b.ora || '99') || a.ordine - b.ordine);
+}
+export const euro = n => `${Number(n).toLocaleString('it-IT', { minimumFractionDigits: Number(n) % 1 ? 2 : 0 })} €`;
+export function linkContatto(c) {
+  const v = String(c).trim();
+  if (/^\S+@\S+\.\S+$/.test(v)) return `<a href="mailto:${esc(v)}">${esc(v)}</a>`;
+  if (/^[+\d][\d\s]{6,}$/.test(v)) return `<a href="tel:${esc(v.replace(/\s/g, ''))}">${esc(v)}</a>`;
+  return esc(v);
+}
+
 async function caricaTappe() {
-  return q(sb.from('tappe').select('*, tappe_categorie(categoria_id), organizzatore:societa_organizzatrice_id(nome)').order('data'));
+  return q(sb.from('tappe').select('*, tappe_categorie(categoria_id, ora), organizzatore:societa_organizzatrice_id(nome)').order('data'));
 }
 
 function cardTappa(t, categorie) {
   const d = dataParti(t.data);
-  const cats = (t.tappe_categorie || []).map(tc => categorie.find(c => c.id === tc.categoria_id)?.nome).filter(Boolean);
+  const cats = categorieTappa(t, categorie);
   return `
     <a class="tappa-card" href="#tappa-${t.id}">
       <div class="tappa-data" aria-hidden="true">
         <span class="g">${d.giorno}</span><span class="m">${d.mese}</span><span class="a">${d.anno}</span>
       </div>
       <div class="tappa-info">
-        <div class="tappa-top">${statoChip(t)}</div>
+        <div class="tappa-top">${t.numero_prova ? `<span class="prova">${t.numero_prova}ª prova</span>` : ''}${statoChip(t)}</div>
         <h3>${esc(t.titolo)}</h3>
-        <p class="meta">${esc(dataLunga(t.data))}${t.ora_inizio ? ` · ore ${esc(t.ora_inizio)}` : ''}</p>
+        <p class="meta">${esc(dataLunga(t.data))}${t.scadenza_iscrizioni && iscrizioniAperte(t) ? ` · iscrizioni entro ${esc(dataBreve(t.scadenza_iscrizioni))}` : ''}</p>
         <p class="meta">${esc(t.luogo || '')}${t.organizzatore?.nome ? ` · org. ${esc(t.organizzatore.nome)}` : ''}</p>
-        ${cats.length ? `<p class="cats">${cats.map(c => `<span class="tag">${esc(c)}</span>`).join('')}</p>` : ''}
+        ${cats.length ? `<p class="cats">${cats.map(c => `<span class="tag">${c.ora ? `<b>${esc(c.ora)}</b> ` : ''}${esc(c.nome)}</span>`).join('')}</p>` : ''}
       </div>
       ${t.locandina_url && !/\.pdf$/i.test(t.locandina_url) ? `<img class="tappa-thumb" src="${esc(t.locandina_url)}" alt="Locandina ${esc(t.titolo)}" loading="lazy">` : ''}
     </a>`;
@@ -43,6 +56,11 @@ export async function home(app, _id, annullato) {
         </div>
         <div class="hero-next" id="prossima">${caricamento()}</div>
       </div></div>
+    </section>
+
+    <section class="wrap org-section" id="org-section" hidden>
+      <span class="eyebrow-dark">Organizzato da</span>
+      <div class="org-grid" id="org-grid"></div>
     </section>
 
     <section class="wrap section">
@@ -72,7 +90,7 @@ export async function home(app, _id, annullato) {
         <a class="btn btn-ghost" href="#regolamento">Leggi il regolamento</a>
       </div>
       <div class="card">
-        <span class="eyebrow-dark">Le società del circuito</span>
+        <span class="eyebrow-dark">Società partecipanti</span>
         <ul class="plain-list" id="lista-societa"><li class="muted">Caricamento…</li></ul>
         <p class="muted">Per informazioni: <span class="selectable">${esc(EMAIL_CONTATTO)}</span></p>
       </div>
@@ -83,8 +101,18 @@ export async function home(app, _id, annullato) {
   const oggi = oggiISO();
   const future = tappe.filter(t => t.data >= oggi);
   const prossima = future[0];
-  $('#lista-societa').innerHTML = societa.length
-    ? societa.map(s => `<li><span>${esc(s.nome)}</span><small>${esc(s.citta || '')}</small></li>`).join('')
+  const org = organizzatrici(societa);
+  if (org.length) {
+    $('#org-grid').innerHTML = org.map(s => `
+      <div class="org-card">
+        ${s.logo_url ? `<span class="org-logo"><img src="${esc(s.logo_url)}" alt="Logo ${esc(s.nome)}" loading="lazy"></span>` : ''}
+        <span class="org-name">${esc(s.nome)}</span>
+      </div>`).join('');
+    $('#org-section').hidden = false;
+  }
+  const altre = societa.filter(s => !s.organizzatrice);
+  $('#lista-societa').innerHTML = [...org, ...altre].length
+    ? [...org, ...altre].map(s => `<li><span>${esc(s.nome)}</span><small>${s.organizzatrice ? 'organizzatrice' : esc(s.citta || '')}</small></li>`).join('')
     : '<li class="muted">Elenco in aggiornamento</li>';
   $('#prossima').innerHTML = prossima ? (() => {
     const d = dataParti(prossima.data);
@@ -117,7 +145,7 @@ export async function tappe(app, _id, annullato) {
 
 export async function tappa(app, id, annullato) {
   app.innerHTML = `<div class="wrap section">${caricamento()}</div>`;
-  const t = await q(sb.from('tappe').select('*, tappe_categorie(categoria_id), organizzatore:societa_organizzatrice_id(nome)').eq('id', id).maybeSingle());
+  const t = await q(sb.from('tappe').select('*, tappe_categorie(categoria_id, ora), organizzatore:societa_organizzatrice_id(nome)').eq('id', id).maybeSingle());
   if (annullato()) return;
   if (!t) { app.innerHTML = `<div class="wrap section">${vuoto('Tappa non trovata', 'Forse è stata rimossa.', '<a class="btn btn-primary" href="#tappe">Vedi tutte le tappe</a>')}</div>`; return; }
   const [categorie, iscrizioni] = await Promise.all([
@@ -125,7 +153,9 @@ export async function tappa(app, id, annullato) {
     q(sb.from('iscrizioni').select('id, giocatore_id, categoria_id').eq('tappa_id', id)),
   ]);
   if (annullato()) return;
-  const cats = (t.tappe_categorie || []).map(tc => categorie.find(c => c.id === tc.categoria_id)).filter(Boolean).sort((a, b) => a.ordine - b.ordine);
+  const cats = categorieTappa(t, categorie);
+  const imp = await impostazioni();
+  if (annullato()) return;
   const aperte = iscrizioniAperte(t);
   const isPdf = t.locandina_url && /\.pdf$/i.test(t.locandina_url);
   const mappa = t.indirizzo ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.indirizzo)}` : null;
@@ -139,19 +169,25 @@ export async function tappa(app, id, annullato) {
           <div class="tappa-top">${statoChip(t)}</div>
           <h1>${esc(t.titolo)}</h1>
           <dl class="facts">
-            <div><dt>Data</dt><dd>${esc(dataLunga(t.data))}${t.ora_inizio ? `, ore ${esc(t.ora_inizio)}` : ''}</dd></div>
+            <div><dt>Data</dt><dd>${esc(dataLunga(t.data))}${t.ora_inizio ? ` · apertura palestra ore ${esc(t.ora_inizio)}` : ''}</dd></div>
             ${t.luogo ? `<div><dt>Luogo</dt><dd>${esc(t.luogo)}</dd></div>` : ''}
             ${t.indirizzo ? `<div><dt>Indirizzo</dt><dd>${esc(t.indirizzo)} · <a href="${mappa}" target="_blank" rel="noopener">Apri mappa</a></dd></div>` : ''}
             ${t.organizzatore?.nome ? `<div><dt>Organizza</dt><dd>${esc(t.organizzatore.nome)}</dd></div>` : ''}
-            ${t.scadenza_iscrizioni ? `<div><dt>Iscrizioni entro</dt><dd>${esc(dataLunga(t.scadenza_iscrizioni))}</dd></div>` : ''}
+            ${t.scadenza_iscrizioni ? `<div><dt>Chiusura iscrizioni</dt><dd>${esc(dataLunga(t.scadenza_iscrizioni))}</dd></div>` : ''}
+            ${t.quota != null ? `<div><dt>Quota</dt><dd>${esc(euro(t.quota))} a giocatore</dd></div>` : ''}
+            ${t.premi ? `<div><dt>Premi</dt><dd>${esc(t.premi)}</dd></div>` : ''}
             <div><dt>Formula</dt><dd>Gironi, poi tabellone · partite al meglio dei ${t.set_vincenti * 2 - 1} set</dd></div>
           </dl>
-          ${cats.length ? `<p class="cats">${cats.map(c => `<span class="tag">${esc(c.nome)}${c.descrizione ? ` · ${esc(c.descrizione)}` : ''}</span>`).join('')}</p>` : ''}
+          ${cats.length ? `<ul class="orari">${cats.map(c => `<li><span class="ora">${c.ora ? esc(c.ora) : '—'}</span><span><strong>${esc(c.nome)}</strong><small>${esc(c.descrizione || '')}</small></span></li>`).join('')}</ul>` : ''}
+          <p class="note">Aperto ai non tesserati FITeT e ai tesserati fuori quadro${imp.data_classifica ? ` (fa testo la classifica al ${esc(dataLunga(imp.data_classifica).replace(/^\S+ /, ''))})` : ''}. Non possono partecipare gli atleti con classifica FITeT.</p>
+          ${t.pagamento ? `<p class="note"><strong>Pagamento.</strong> <span class="selectable">${esc(t.pagamento)}</span></p>` : ''}
           ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
+          ${t.contatto ? `<p class="note">Informazioni: <span class="selectable">${linkContatto(t.contatto)}</span></p>` : ''}
           ${testoChiusura(t) ? `<p class="chiusura">${esc(testoChiusura(t))}${aperte ? ' Le iscrizioni le fanno i responsabili delle società.' : ''}</p>` : ''}
           <div class="hero-cta">
             ${aperte ? `<a class="btn btn-lg" href="${sessione.user ? '#area' : '#accedi'}">Area società: iscrivi i giocatori</a>` : ''}
             ${isPdf ? `<a class="btn btn-ghost" href="${esc(t.locandina_url)}" target="_blank" rel="noopener">Apri la locandina (PDF)</a>` : ''}
+            ${!t.locandina_url ? `<a class="btn btn-ghost" href="#locandina-${t.id}">Locandina da stampare o condividere</a>` : ''}
           </div>
         </div>
         ${t.locandina_url && !isPdf ? `<a class="locandina" href="${esc(t.locandina_url)}" target="_blank" rel="noopener"><img src="${esc(t.locandina_url)}" alt="Locandina ${esc(t.titolo)}"></a>` : ''}
@@ -261,7 +297,8 @@ export async function classifica(app, _id, annullato) {
 }
 
 export async function regolamento(app) {
-  const categorie = await elencoCategorie();
+  const [categorie, imp] = await Promise.all([elencoCategorie(), impostazioni()]);
+  const dataCl = imp.data_classifica ? dataLunga(imp.data_classifica).replace(/^\S+ /, '') : null;
   const fasce = TABELLA_PUNTI.map((r, i) => {
     const da = i === 0 ? 1 : TABELLA_PUNTI[i - 1].fino + 1;
     return `<tr><td>${da === r.fino ? `${da}°` : `${da}°–${r.fino}°`}</td><td class="num">${r.punti}</td></tr>`;
@@ -271,7 +308,9 @@ export async function regolamento(app) {
       <h1>Regolamento</h1>
       <p class="muted">Bozza da completare a cura dell'organizzazione.</p>
       <h2>Chi può partecipare</h2>
-      <p>Ragazzi principianti, fuori quadro nella classifica federale FITeT o non classificati (anche non tesserati). I giocatori con classifica federale non sono ammessi. Al momento dell'iscrizione la società dichiara la situazione FITeT e il numero di tessera; gli organizzatori la verificano prima della tappa.</p>
+      <p>Il circuito è riservato ai ragazzi che si avvicinano al tennistavolo e non hanno ancora esperienza di tornei ufficiali, o partecipano poco alle gare FITeT o CSI.</p>
+      <p>Possono partecipare gli atleti <strong>non tesserati FITeT</strong> e i <strong>tesserati FITeT fuori quadro</strong>. Non possono partecipare gli atleti con classifica FITeT.${dataCl ? ` Per tutte le prove fa testo la classifica aggiornata al <strong>${esc(dataCl)}</strong>.` : ''}</p>
+      <p>Al momento dell'iscrizione la società dichiara la situazione FITeT e il numero di tessera; gli organizzatori la verificano prima della tappa.</p>
       <h2>Categorie</h2>
       <ul>${categorie.map(c => `<li><strong>${esc(c.nome)}</strong>${c.descrizione ? `: ${esc(c.descrizione)}` : ''}</li>`).join('')}</ul>
       <h2>Formula di gioco</h2>
@@ -282,8 +321,11 @@ export async function regolamento(app) {
       <table class="table compact narrow"><thead><tr><th>Piazzamento</th><th class="num">Punti</th></tr></thead><tbody>${fasce}
         <tr><td>Oltre</td><td class="num">${PUNTI_PARTECIPAZIONE}</td></tr></tbody></table>
       <p>Chi non supera il girone si classifica a pari merito con chi ha chiuso il girone nella stessa posizione.</p>
+      ${imp.grand_prix ? `<h2>Grand Prix</h2><p>${esc(imp.grand_prix)} Per questo è consigliato partecipare al maggior numero possibile di prove.</p>` : ''}
+      ${imp.premi_default ? `<h2>Premi di tappa</h2><p>${esc(imp.premi_default)}.</p>` : ''}
       <h2>Iscrizioni</h2>
       <p>Le iscrizioni si fanno online dal responsabile della società, entro la data di chiusura indicata per ogni tappa. Dopo la chiusura non si accettano nuove iscrizioni dal sito: per casi particolari contattare gli organizzatori. Fino alla chiusura è possibile ritirare un giocatore.</p>
+      ${imp.quota_default != null ? `<p>La quota di iscrizione è di ${esc(euro(imp.quota_default))} a giocatore per tappa, salvo diversa indicazione. È preferibile che paghi la società in un'unica soluzione, in palestra o con bonifico: i dati sono nella pagina di ogni tappa.</p>` : ''}
       <p>Locandina e informazioni di ogni tappa sono pubblicate nella pagina della tappa.</p>
     </div>`;
 }

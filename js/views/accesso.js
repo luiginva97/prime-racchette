@@ -1,6 +1,6 @@
 // Accesso e registrazione: stessa impostazione del gestionale (pannello a due colonne).
 import { sb, sessione, elencoSocieta, impostazioni } from '../db.js';
-import { esc, $, toast, messaggioErrore } from '../ui.js';
+import { esc, $, toast, messaggioErrore, stripLoghi } from '../ui.js';
 import { STAGIONE } from '../config.js';
 
 const urlRitorno = () => location.origin + location.pathname;
@@ -40,6 +40,7 @@ function collegaOcchi(root) {
   }));
 }
 
+let loghiCache = '';
 function lato(titolo, testo, punti = []) {
   return `
     <aside class="login-brand">
@@ -48,12 +49,18 @@ function lato(titolo, testo, punti = []) {
       <h1>${titolo}</h1>
       <p>${testo}</p>
       ${punti.length ? `<ul>${punti.map(p => `<li>${p}</li>`).join('')}</ul>` : ''}
-      <p style="margin-top:32px"><span class="hero-season">Stagione ${esc(STAGIONE)}</span></p>
+      <p style="margin-top:28px"><span class="hero-season">Stagione ${esc(STAGIONE)}</span></p>
+      ${loghiCache ? `<div class="login-org"><span>Organizzato da</span>${loghiCache}</div>` : ''}
     </aside>`;
+}
+
+async function caricaLoghi() {
+  if (!loghiCache) { try { loghiCache = stripLoghi(await elencoSocieta(), 'small'); } catch { loghiCache = ''; } }
 }
 
 export async function accedi(app) {
   if (sessione.user) { location.hash = '#area'; return; }
+  await caricaLoghi();
   app.innerHTML = `
     <div class="wrap">
       <section class="login-shell">
@@ -122,7 +129,7 @@ function collegaRegole(root, idPass, idRipeti) {
 
 export async function registrati(app) {
   if (sessione.user) { location.hash = '#area'; return; }
-  const [societa, imp] = await Promise.all([elencoSocieta(), impostazioni()]);
+  const [societa, imp] = await Promise.all([elencoSocieta(), impostazioni(), caricaLoghi()]);
   const solo = imp.solo_societa;
   const R = '<span class="req" aria-hidden="true">*</span>';
   app.innerHTML = `
@@ -228,6 +235,7 @@ export async function registrati(app) {
 }
 
 export async function nuovaPassword(app) {
+  await caricaLoghi();
   app.innerHTML = `
     <div class="wrap">
       <section class="login-shell">

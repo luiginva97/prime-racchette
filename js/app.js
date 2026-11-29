@@ -1,10 +1,11 @@
-import { sb, sessione, caricaSessione, isAdmin } from './db.js';
-import { $, $$, esc, messaggioErrore } from './ui.js';
+import { sb, sessione, caricaSessione, isAdmin, elencoSocieta } from './db.js';
+import { $, $$, esc, messaggioErrore, stripLoghi } from './ui.js';
 import { EMAIL_CONTATTO } from './config.js';
 import * as pubblico from './views/pubblico.js';
 import * as accesso from './views/accesso.js';
 import * as area from './views/area.js';
 import * as admin from './views/admin.js';
+import { locandina } from './views/locandina.js';
 
 // Rotte: #nome oppure #nome-ID (es. #tappa-12)
 const rotte = {
@@ -19,6 +20,7 @@ const rotte = {
   'nuova-password': accesso.nuovaPassword,
   area: area.area,
   admin: admin.admin,
+  locandina,
 };
 
 function leggiRotta() {
@@ -76,6 +78,7 @@ $('#menu-btn').addEventListener('click', () => {
 $('#footer-contatto').innerHTML = `Contatti: <span class="selectable">${esc(EMAIL_CONTATTO)}</span>`;
 
 window.addEventListener('hashchange', render);
+elencoSocieta().then(s => { const el = $('#footer-loghi'); if (el) el.innerHTML = stripLoghi(s, 'small'); }).catch(() => {});
 
 let ultimoUtente;
 sb.auth.onAuthStateChange(async (evento, s) => {

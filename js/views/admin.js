@@ -1,7 +1,7 @@
 // Pannello organizzatori.
 import { sb, q, sessione, isAdmin, elencoSocieta, elencoCategorie, impostazioni, STATI_FITET } from '../db.js';
 import { badgeFitet } from './area.js';
-import { esc, $, $$, toast, modale, conferma, caricamento, vuoto, dataBreve, statoChip, scaricaCSV, messaggioErrore, STATI_TAPPA } from '../ui.js';
+import { esc, organizzatrici, $, $$, toast, modale, conferma, caricamento, vuoto, dataBreve, statoChip, scaricaCSV, messaggioErrore, STATI_TAPPA } from '../ui.js';
 import { renderGara } from './gara.js';
 
 const SEZIONI = [
@@ -9,7 +9,7 @@ const SEZIONI = [
   ['iscrizioni', 'Iscrizioni'],
   ['gara', 'Giorno di gara'],
   ['account', 'Account'],
-  ['societa', 'Società e categorie'],
+  ['societa', 'Circuito'],
 ];
 const stato = { sezione: 'tappe', tappaId: null };
 
@@ -36,7 +36,7 @@ async function mostra() {
 }
 
 async function tutteLeTappe() {
-  return q(sb.from('tappe').select('*, tappe_categorie(categoria_id), organizzatore:societa_organizzatrice_id(nome)').order('data'));
+  return q(sb.from('tappe').select('*, tappe_categorie(categoria_id, ora), organizzatore:societa_organizzatrice_id(nome)').order('data'));
 }
 
 function selettoreTappa(tappe) {
@@ -56,14 +56,14 @@ async function sezTappe(el) {
   el.innerHTML = `
     <div class="toolbar"><p class="muted">Le tappe in bozza sono visibili solo agli organizzatori.</p><button class="btn btn-primary" id="nuova-tappa">+ Nuova tappa</button></div>
     ${tappe.length ? `<div class="table-scroll"><table class="table">
-      <thead><tr><th>Data</th><th>Tappa</th><th>Stato</th><th>Categorie</th><th class="num">Iscritti</th><th class="actions"><span class="sr-only">Azioni</span></th></tr></thead>
+      <thead><tr><th>Data</th><th class="col-tappa">Tappa</th><th>Stato</th><th>Categorie</th><th class="num">Iscritti</th><th class="actions"><span class="sr-only">Azioni</span></th></tr></thead>
       <tbody>${tappe.map(t => `<tr>
-        <td class="nowrap">${esc(dataBreve(t.data))}</td>
-        <td><strong>${esc(t.titolo)}</strong><small class="block muted">${esc(t.luogo || '')}</small></td>
+        <td class="nowrap">${esc(dataBreve(t.data))}${t.scadenza_iscrizioni ? `<small class="block muted">iscr. entro ${esc(dataBreve(t.scadenza_iscrizioni))}</small>` : ''}</td>
+        <td class="col-tappa"><strong>${esc(t.titolo)}</strong><small class="block muted">${esc([t.organizzatore?.nome, t.luogo].filter(Boolean).join(' · '))}</small></td>
         <td>${statoChip(t)}</td>
-        <td>${(t.tappe_categorie || []).map(tc => esc(categorie.find(c => c.id === tc.categoria_id)?.nome || '')).join(', ') || '<span class="muted">nessuna</span>'}</td>
+        <td>${[...(t.tappe_categorie || [])].sort((a, b) => (a.ora || '').localeCompare(b.ora || '')).map(tc => `<span class="nowrap">${tc.ora ? `<small class="muted">${esc(tc.ora)}</small> ` : ''}${esc(categorie.find(c => c.id === tc.categoria_id)?.nome || '')}</span>`).join('<br>') || '<span class="muted">nessuna</span>'}</td>
         <td class="num">${n(t.id)}</td>
-        <td class="actions">${t.stato === 'aperta' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:chiusa">Chiudi iscrizioni</button>` : t.stato === 'chiusa' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:aperta">Riapri iscrizioni</button>` : t.stato === 'bozza' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:aperta">Pubblica e apri</button>` : ''}<a class="btn btn-ghost btn-sm" href="#tappa-${t.id}">Apri</a><button class="btn btn-ghost btn-sm" data-mod="${t.id}">Modifica</button><button class="icon-btn danger" data-del="${t.id}" aria-label="Elimina ${esc(t.titolo)}" title="Elimina">✕</button></td>
+        <td class="actions"><div class="acts">${t.stato === 'aperta' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:chiusa">Chiudi iscrizioni</button>` : t.stato === 'chiusa' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:aperta">Riapri iscrizioni</button>` : t.stato === 'bozza' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:aperta">Pubblica e apri</button>` : ''}<a class="btn btn-ghost btn-sm" href="#tappa-${t.id}">Apri</a><button class="btn btn-ghost btn-sm" data-mod="${t.id}">Modifica</button><button class="btn btn-ghost btn-sm" data-dup="${t.id}" title="Crea una nuova tappa partendo da questa">Duplica</button><a class="btn btn-ghost btn-sm" href="#locandina-${t.id}" target="_blank" rel="noopener">Locandina</a><button class="icon-btn danger" data-del="${t.id}" aria-label="Elimina ${esc(t.titolo)}" title="Elimina">✕</button></div></td>
       </tr>`).join('')}</tbody></table></div>` : vuoto('Nessuna tappa', 'Crea la prima tappa della stagione.')}`;
   $('#nuova-tappa').addEventListener('click', () => formTappa(null, categorie));
   $$('[data-stato]', el).forEach(b => b.addEventListener('click', async () => {
@@ -79,6 +79,7 @@ async function sezTappe(el) {
     } catch (e) { toast(messaggioErrore(e), 'error'); }
   }));
   $$('[data-mod]', el).forEach(b => b.addEventListener('click', () => formTappa(tappe.find(t => t.id === Number(b.dataset.mod)), categorie)));
+  $$('[data-dup]', el).forEach(b => b.addEventListener('click', () => formTappa(tappe.find(t => t.id === Number(b.dataset.dup)), categorie, true)));
   $$('[data-del]', el).forEach(b => b.addEventListener('click', async () => {
     const t = tappe.find(x => x.id === Number(b.dataset.del));
     if (!await conferma('Eliminare la tappa?', `"${esc(t.titolo)}" verrà eliminata con ${n(t.id)} iscrizioni, gironi, partite e risultati. Non si può annullare.`, 'Elimina tappa', true)) return;
@@ -86,60 +87,106 @@ async function sezTappe(el) {
   }));
 }
 
-async function formTappa(t, categorie) {
-  const societa = await elencoSocieta();
-  const catSel = new Set((t?.tappe_categorie || []).map(tc => tc.categoria_id));
-  if (!t) categorie.forEach(c => catSel.add(c.id));
-  modale(t ? 'Modifica tappa' : 'Nuova tappa', `
+async function formTappa(t, categorie, copia = false) {
+  const [societa, imp] = await Promise.all([elencoSocieta(), impostazioni(true)]);
+  const tc = new Map((t?.tappe_categorie || []).map(x => [x.categoria_id, x.ora || '']));
+  const nuova = !t || copia;
+  const ORE_STD = ['09:00', '12:00', '15:00'];
+  if (!t) categorie.forEach((c, i) => tc.set(c.id, ORE_STD[i] || ''));
+  const val = (k, d = '') => esc(t?.[k] ?? d);
+  modale(copia ? 'Duplica tappa' : t ? 'Modifica tappa' : 'Nuova tappa', `
     <form id="f-t" novalidate>
-      <div class="field"><label for="t-titolo">Titolo</label><input id="t-titolo" value="${esc(t?.titolo || '')}" placeholder="es. 1ª tappa – Limito" required></div>
+      ${copia ? '<div class="alert alert-info">Copia di una tappa esistente: cambia data, luogo e organizzatore. Iscrizioni e risultati non vengono copiati.</div>' : ''}
+      <h4 class="form-sec">Quando e dove</h4>
+      <div class="grid-tit">
+        <div class="field"><label for="t-num">Prova n°</label><input id="t-num" type="number" min="1" max="20" inputmode="numeric" value="${copia ? '' : val('numero_prova')}"></div>
+        <div class="field"><label for="t-titolo">Titolo</label><input id="t-titolo" value="${copia ? '' : val('titolo')}" placeholder="es. 1ª prova – Limito" required></div>
+      </div>
       <div class="grid-3">
-        <div class="field"><label for="t-data">Data</label><input id="t-data" type="date" value="${t?.data || ''}" required></div>
-        <div class="field"><label for="t-ora">Ora inizio</label><input id="t-ora" type="time" value="${esc(t?.ora_inizio || '14:30')}"></div>
-        <div class="field"><label for="t-scad">Iscrizioni entro</label><input id="t-scad" type="date" value="${t?.scadenza_iscrizioni || ''}"></div>
+        <div class="field"><label for="t-data">Data</label><input id="t-data" type="date" value="${copia ? '' : (t?.data || '')}" required></div>
+        <div class="field"><label for="t-ora">Apertura palestra</label><input id="t-ora" type="time" value="${val('ora_inizio', '08:30')}"></div>
+        <div class="field"><label for="t-scad">Chiusura iscrizioni</label><input id="t-scad" type="date" value="${copia ? '' : (t?.scadenza_iscrizioni || '')}"><small class="hint">Ultimo giorno utile</small></div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="t-luogo">Luogo</label><input id="t-luogo" value="${esc(t?.luogo || '')}" placeholder="es. Palestra comunale"></div>
-        <div class="field"><label for="t-ind">Indirizzo</label><input id="t-ind" value="${esc(t?.indirizzo || '')}" placeholder="Via, numero, città"></div>
+        <div class="field"><label for="t-luogo">Luogo</label><input id="t-luogo" value="${val('luogo')}" placeholder="es. Palestra scuole medie Mosè Bianchi"></div>
+        <div class="field"><label for="t-ind">Indirizzo</label><input id="t-ind" value="${val('indirizzo')}" placeholder="es. via Monza 93, Cernusco sul Naviglio"></div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="t-org">Società organizzatrice</label>
-          <select id="t-org"><option value="">—</option>${societa.map(s => `<option value="${s.id}" ${t?.societa_organizzatrice_id === s.id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></div>
+        <div class="field"><label for="t-org">Società che organizza</label>
+          <select id="t-org"><option value="">—</option>${organizzatrici(societa).concat(societa.filter(s => !s.organizzatrice)).map(s => `<option value="${s.id}" ${t?.societa_organizzatrice_id === s.id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></div>
         <div class="field"><label for="t-stato">Stato</label>
-          <select id="t-stato">${Object.entries(STATI_TAPPA).map(([k, v]) => `<option value="${k}" ${(t?.stato || 'aperta') === k ? 'selected' : ''}>${v.testo}</option>`).join('')}</select></div>
+          <select id="t-stato">${Object.entries(STATI_TAPPA).map(([k, v]) => `<option value="${k}" ${((nuova ? 'bozza' : t?.stato) || 'bozza') === k ? 'selected' : ''}>${v.testo}</option>`).join('')}</select>
+          <small class="hint">In bozza la vedono solo gli organizzatori</small></div>
       </div>
+
+      <h4 class="form-sec">Categorie e orari</h4>
+      <div class="cat-orari">${categorie.map(c => `
+        <label class="cat-ora">
+          <input type="checkbox" name="cat" value="${c.id}" ${tc.has(c.id) ? 'checked' : ''}>
+          <span><strong>${esc(c.nome)}</strong><small>${esc(c.descrizione || '')}</small></span>
+          <input type="time" data-ora="${c.id}" value="${esc(tc.get(c.id) || '')}" aria-label="Orario ${esc(c.nome)}">
+        </label>`).join('')}</div>
+
+      <h4 class="form-sec">Iscrizione e premi</h4>
+      <div class="grid-2">
+        <div class="field"><label for="t-quota">Quota di iscrizione (€)</label><input id="t-quota" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(t?.quota ?? imp.quota_default ?? '')}"></div>
+        <div class="field"><label for="t-contatto">Contatto per informazioni</label><input id="t-contatto" value="${val('contatto')}" placeholder="email o telefono della società"></div>
+      </div>
+      <div class="field"><label for="t-pag">Pagamento</label><textarea id="t-pag" rows="2" placeholder="es. Pagamento della società in un'unica soluzione, in palestra o con bonifico. IBAN … Causale: Quota Prime Racchette + nome società">${esc(t?.pagamento ?? imp.pagamento_default ?? '')}</textarea></div>
+      <div class="field"><label for="t-premi">Premi</label><input id="t-premi" value="${esc(t?.premi ?? imp.premi_default ?? '')}"></div>
+      <div class="field"><label for="t-note">Altre note per le famiglie</label><textarea id="t-note" rows="2" placeholder="es. ingresso da via…, parcheggio, scarpe da ginnastica pulite">${val('note')}</textarea></div>
+
+      <h4 class="form-sec">Gara</h4>
       <div class="grid-2">
         <div class="field"><label for="t-set">Partite</label>
           <select id="t-set"><option value="2" ${t?.set_vincenti !== 3 ? 'selected' : ''}>Al meglio dei 3 set</option><option value="3" ${t?.set_vincenti === 3 ? 'selected' : ''}>Al meglio dei 5 set</option></select></div>
         <div class="field"><label for="t-qual">Qualificati per girone</label>
           <select id="t-qual">${[1, 2, 3].map(x => `<option ${(t?.qualificati_per_girone || 2) === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
       </div>
-      <fieldset class="field"><legend>Categorie in gara</legend>
-        <div class="row-wrap">${categorie.map(c => `<label class="check"><input type="checkbox" name="cat" value="${c.id}" ${catSel.has(c.id) ? 'checked' : ''}> ${esc(c.nome)}</label>`).join('')}</div>
-      </fieldset>
-      <div class="field"><label for="t-note">Note per le famiglie</label><textarea id="t-note" rows="3" placeholder="es. Quota di iscrizione, cosa portare, parcheggio">${esc(t?.note || '')}</textarea></div>
-      <div class="field"><label for="t-loc">Locandina <span class="opt">immagine o PDF</span></label>
+      <div class="field"><label for="t-loc">Locandina <span class="opt">immagine o PDF, facoltativa</span></label>
         <input id="t-loc" type="file" accept="image/*,application/pdf">
-        ${t?.locandina_url ? `<small class="hint">Attuale: <a href="${esc(t.locandina_url)}" target="_blank" rel="noopener">apri</a> · <label class="check inline"><input type="checkbox" id="t-loc-del"> rimuovi</label></small>` : ''}
+        <small class="hint">${t?.locandina_url && !copia ? `Attuale: <a href="${esc(t.locandina_url)}" target="_blank" rel="noopener">apri</a> · <label class="check inline"><input type="checkbox" id="t-loc-del"> rimuovi</label> · ` : ''}Se non la carichi, il sito ne genera una da stampare con i dati qui sopra.</small>
       </div>
       <p class="form-error" id="t-err" role="alert" hidden></p>
-      <div class="row-end"><button type="button" class="btn btn-ghost" data-chiudi>Annulla</button><button type="submit" class="btn btn-primary">${t ? 'Salva tappa' : 'Crea tappa'}</button></div>
+      <div class="row-end"><button type="button" class="btn btn-ghost" data-chiudi>Annulla</button><button type="submit" class="btn btn-primary">${nuova ? 'Crea tappa' : 'Salva tappa'}</button></div>
     </form>`, (el, chiudi) => {
+    // spuntare/togliere la categoria abilita l'orario
+    const sync = () => el.querySelectorAll('input[name=cat]').forEach(cb => { el.querySelector(`[data-ora="${cb.value}"]`).disabled = !cb.checked; });
+    el.querySelectorAll('input[name=cat]').forEach(cb => cb.addEventListener('change', sync)); sync();
+    // titolo proposto da numero prova + luogo
+    const tit = el.querySelector('#t-titolo');
+    const proponi = () => {
+      if (tit.dataset.toccato) return;
+      const n = el.querySelector('#t-num').value, org = el.querySelector('#t-org');
+      const citta = societa.find(s => s.id === Number(org.value))?.citta?.replace(/\s*\(.*\)$/, '');
+      if (n || citta) tit.value = [n ? `${n}ª prova` : 'Prova', citta].filter(Boolean).join(' – ');
+    };
+    tit.addEventListener('input', () => { tit.dataset.toccato = '1'; });
+    if (tit.value) tit.dataset.toccato = '1';
+    el.querySelector('#t-num').addEventListener('input', proponi);
+    el.querySelector('#t-org').addEventListener('change', proponi);
+
     el.querySelector('#f-t').addEventListener('submit', async e => {
       e.preventDefault();
       const v = id => el.querySelector(id).value.trim();
       const err = el.querySelector('#t-err');
-      if (!v('#t-titolo') || !v('#t-data')) { err.textContent = 'Titolo e data sono obbligatori.'; err.hidden = false; return; }
+      const errore = m => { err.textContent = m; err.hidden = false; };
+      if (!v('#t-titolo') || !v('#t-data')) return errore('Titolo e data sono obbligatori.');
+      if (v('#t-scad') && v('#t-scad') > v('#t-data')) return errore('La chiusura iscrizioni deve essere prima della data della tappa.');
       const btn = el.querySelector('button[type=submit]');
       btn.disabled = true; btn.textContent = 'Salvataggio…';
       try {
         const dati = {
-          titolo: v('#t-titolo'), data: v('#t-data'), ora_inizio: v('#t-ora') || null, scadenza_iscrizioni: v('#t-scad') || null,
-          luogo: v('#t-luogo') || null, indirizzo: v('#t-ind') || null, societa_organizzatrice_id: Number(v('#t-org')) || null,
-          stato: v('#t-stato'), set_vincenti: Number(v('#t-set')), qualificati_per_girone: Number(v('#t-qual')), note: v('#t-note') || null,
+          titolo: v('#t-titolo'), numero_prova: Number(v('#t-num')) || null, data: v('#t-data'), ora_inizio: v('#t-ora') || null,
+          scadenza_iscrizioni: v('#t-scad') || null, luogo: v('#t-luogo') || null, indirizzo: v('#t-ind') || null,
+          societa_organizzatrice_id: Number(v('#t-org')) || null, stato: v('#t-stato'),
+          quota: v('#t-quota') === '' ? null : Number(v('#t-quota')), contatto: v('#t-contatto') || null,
+          pagamento: v('#t-pag') || null, premi: v('#t-premi') || null, note: v('#t-note') || null,
+          set_vincenti: Number(v('#t-set')), qualificati_per_girone: Number(v('#t-qual')),
         };
+        if (copia) dati.locandina_url = null;
         if (el.querySelector('#t-loc-del')?.checked) dati.locandina_url = null;
-        const salvata = t
+        const salvata = !nuova
           ? await q(sb.from('tappe').update(dati).eq('id', t.id).select().single())
           : await q(sb.from('tappe').insert(dati).select().single());
         const file = el.querySelector('#t-loc').files[0];
@@ -152,15 +199,15 @@ async function formTappa(t, categorie) {
           const url = sb.storage.from('locandine').getPublicUrl(path).data.publicUrl;
           await q(sb.from('tappe').update({ locandina_url: url }).eq('id', salvata.id));
         }
-        const scelte = [...el.querySelectorAll('input[name=cat]:checked')].map(i => Number(i.value));
+        const scelte = [...el.querySelectorAll('input[name=cat]:checked')].map(i => ({ tappa_id: salvata.id, categoria_id: Number(i.value), ora: el.querySelector(`[data-ora="${i.value}"]`).value || null }));
         await q(sb.from('tappe_categorie').delete().eq('tappa_id', salvata.id));
-        if (scelte.length) await q(sb.from('tappe_categorie').insert(scelte.map(c => ({ tappa_id: salvata.id, categoria_id: c }))));
+        if (scelte.length) await q(sb.from('tappe_categorie').insert(scelte));
         chiudi();
-        toast(t ? 'Tappa aggiornata.' : 'Tappa creata.');
+        toast(nuova ? 'Tappa creata.' : 'Tappa aggiornata.');
         mostra();
       } catch (ex) {
-        btn.disabled = false; btn.textContent = t ? 'Salva tappa' : 'Crea tappa';
-        err.textContent = messaggioErrore(ex); err.hidden = false;
+        btn.disabled = false; btn.textContent = nuova ? 'Crea tappa' : 'Salva tappa';
+        errore(messaggioErrore(ex));
       }
     });
   });
@@ -367,8 +414,20 @@ async function sezAccount(el) {
 
 // ================= SOCIETÀ E CATEGORIE =================
 async function sezSocieta(el) {
-  const [societa, categorie] = await Promise.all([elencoSocieta(true), elencoCategorie(true)]);
+  const [societa, categorie, imp] = await Promise.all([elencoSocieta(true), elencoCategorie(true), impostazioni(true)]);
   el.innerHTML = `
+    <form class="block" id="f-circ">
+      <h3>Regole del circuito</h3>
+      <p class="muted">Valgono per tutte le tappe. Quota, premi e pagamento sono i valori proposti quando crei una tappa nuova.</p>
+      <div class="grid-2">
+        <div class="field"><label for="ci-data">Classifica FITeT di riferimento al</label><input id="ci-data" type="date" value="${esc(imp.data_classifica || '')}"><small class="hint">Chi è classificato a questa data non può partecipare</small></div>
+        <div class="field"><label for="ci-quota">Quota standard (€)</label><input id="ci-quota" type="number" min="0" step="0.5" value="${esc(imp.quota_default ?? '')}"></div>
+      </div>
+      <div class="field"><label for="ci-premi">Premi standard di tappa</label><input id="ci-premi" value="${esc(imp.premi_default || '')}"></div>
+      <div class="field"><label for="ci-pag">Pagamento standard</label><textarea id="ci-pag" rows="2" placeholder="es. Pagamento della società in un'unica soluzione, in palestra o con bonifico">${esc(imp.pagamento_default || '')}</textarea><small class="hint">Ogni società organizzatrice può mettere il suo IBAN nella singola tappa.</small></div>
+      <div class="field"><label for="ci-gp">Grand Prix</label><textarea id="ci-gp" rows="2">${esc(imp.grand_prix || '')}</textarea></div>
+      <div class="row-end"><button class="btn btn-primary">Salva regole</button></div>
+    </form>
     <div class="two-col">
       <section class="block">
         <h3>Società <span class="count">${societa.length}</span></h3>
@@ -381,6 +440,15 @@ async function sezSocieta(el) {
         <button class="btn btn-ghost btn-sm" id="nuova-cat">+ Nuova categoria</button>
       </section>
     </div>`;
+  $('#f-circ').addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = id => $(id).value.trim();
+    try {
+      await q(sb.from('impostazioni').update({ data_classifica: v('#ci-data') || null, quota_default: v('#ci-quota') === '' ? null : Number(v('#ci-quota')), premi_default: v('#ci-premi') || null, pagamento_default: v('#ci-pag') || null, grand_prix: v('#ci-gp') || null }).eq('id', 1));
+      await impostazioni(true);
+      toast('Regole salvate.');
+    } catch (ex) { toast(messaggioErrore(ex), 'error'); }
+  });
   $('#f-soc').addEventListener('submit', async e => {
     e.preventDefault();
     const nome = $('#soc-nome').value.trim();

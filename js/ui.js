@@ -62,6 +62,17 @@ export function statoChip(t) {
   return `<span class="chip chip-${s.classe}">${s.testo}</span>`;
 }
 
+/** Società che organizzano il circuito, nell'ordine stabilito. */
+export function organizzatrici(societa) {
+  return societa.filter(s => s.organizzatrice).sort((a, b) => (a.ordine || 0) - (b.ordine || 0));
+}
+
+/** Fila di loghi delle società organizzatrici. */
+export function stripLoghi(societa, cls = '') {
+  const o = organizzatrici(societa).filter(s => s.logo_url);
+  return o.length ? `<div class="loghi ${cls}">${o.map(s => `<span class="logo-chip" title="${esc(s.nome)}"><img src="${esc(s.logo_url)}" alt="${esc(s.nome)}" loading="lazy"></span>`).join('')}</div>` : '';
+}
+
 let toastTimer;
 export function toast(msg, tipo = 'ok') {
   let el = $('#toast');
