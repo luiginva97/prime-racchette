@@ -1,16 +1,16 @@
 /* ==========================================================================
    Circuito Prime Racchette – foglio di stile
    Stessa impostazione del gestionale (fascia scura, pannelli, Inter),
-   ma con palette neutra: il circuito è di tutte le società.
+   con i colori del logo del circuito (blu notte e arancio).
    ========================================================================== */
 :root {
   color-scheme: light;
-  --bg: #f4f4f2; --surface: #ffffff; --surface-2: #f8f8f6;
-  --ink: #18191b; --fg: #18191b; --muted: #6a6d72; --line: #e3e3df; --line-strong: #d2d2cc;
-  --band: #17191c; --band-2: #24272b; --band-line: #33373c; --band-ink: #f2f2f0; --band-muted: #9ea2a8;
-  --accent: #0f766e; --accent-hover: #0b5f58; --accent-ink: #ffffff; --accent-soft: #dcefec; --accent-bright: #2bb3a3;
+  --bg: #f3f4f6; --surface: #ffffff; --surface-2: #f7f8fa;
+  --ink: #121a27; --fg: #121a27; --muted: #626b7a; --line: #e1e4ea; --line-strong: #cdd2db;
+  --band: #10243f; --band-2: #1b3459; --band-line: #2a4369; --band-ink: #f3f5f9; --band-muted: #a3b2c8;
+  --accent: #c4521c; --accent-hover: #a54314; --accent-ink: #ffffff; --accent-soft: #fbe7da; --accent-bright: #f07c34;
   --ok: #1d7448; --ok-bg: #dff1e7; --warn: #8a5a00; --warn-bg: #fbebc8; --err: #a8231b; --err-bg: #fadcd8;
-  --live: #b4440c; --live-bg: #fde6d6; --mute-bg: #ececea;
+  --live: #b3262d; --live-bg: #fde0df; --mute-bg: #ececea;
   --gold: #b38a14; --silver: #7f8792; --bronze: #a0623a;
   --shadow: 0 1px 2px rgba(20,22,25,.04), 0 6px 20px rgba(20,22,25,.05);
   --radius: 14px; --radius-sm: 10px;
@@ -19,19 +19,19 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0f1011; --surface: #191a1c; --surface-2: #1f2123; --ink: #ededeb; --fg: #ededeb; --muted: #a1a4a9; --line: #2e3033; --line-strong: #3d4044;
-    --band: #0a0b0c; --band-2: #1f2226; --band-line: #2c3034;
-    --accent: #3fb8a9; --accent-hover: #5cc7ba; --accent-ink: #04201d; --accent-soft: #143330;
-    --ok: #62c995; --ok-bg: #16341f; --warn: #e6ae45; --warn-bg: #3a2c0e; --err: #f2786f; --err-bg: #40191a; --live: #f59a5c; --live-bg: #3b2213; --mute-bg: #2a2c2f;
+    --bg: #0d121a; --surface: #161d28; --surface-2: #1b2431; --ink: #ecf0f5; --fg: #ecf0f5; --muted: #9ea8b7; --line: #2a3443; --line-strong: #394557;
+    --band: #0b182b; --band-2: #17294a; --band-line: #253a5c;
+    --accent: #f28a4a; --accent-hover: #f6a370; --accent-ink: #1f0e03; --accent-soft: #3a2213;
+    --ok: #62c995; --ok-bg: #16341f; --warn: #e6ae45; --warn-bg: #3a2c0e; --err: #f2786f; --err-bg: #40191a; --live: #f07a7f; --live-bg: #3d1a1c; --mute-bg: #2a2c2f;
     --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0f1011; --surface: #191a1c; --surface-2: #1f2123; --ink: #ededeb; --fg: #ededeb; --muted: #a1a4a9; --line: #2e3033; --line-strong: #3d4044;
-  --band: #0a0b0c; --band-2: #1f2226; --band-line: #2c3034;
-  --accent: #3fb8a9; --accent-hover: #5cc7ba; --accent-ink: #04201d; --accent-soft: #143330;
-  --ok: #62c995; --ok-bg: #16341f; --warn: #e6ae45; --warn-bg: #3a2c0e; --err: #f2786f; --err-bg: #40191a; --live: #f59a5c; --live-bg: #3b2213; --mute-bg: #2a2c2f;
+  --bg: #0d121a; --surface: #161d28; --surface-2: #1b2431; --ink: #ecf0f5; --fg: #ecf0f5; --muted: #9ea8b7; --line: #2a3443; --line-strong: #394557;
+  --band: #0b182b; --band-2: #17294a; --band-line: #253a5c;
+  --accent: #f28a4a; --accent-hover: #f6a370; --accent-ink: #1f0e03; --accent-soft: #3a2213;
+  --ok: #62c995; --ok-bg: #16341f; --warn: #e6ae45; --warn-bg: #3a2c0e; --err: #f2786f; --err-bg: #40191a; --live: #f07a7f; --live-bg: #3d1a1c; --mute-bg: #2a2c2f;
   --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
 }
 
@@ -74,7 +74,7 @@ small { font-size: .82em; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 21; background: var(--band); }
 .header-inner { display: flex; align-items: center; gap: 14px; min-height: 62px; }
 .brand { display: flex; align-items: center; gap: 12px; color: var(--band-ink); text-decoration: none; margin-right: auto; min-width: 0; }
-.brand img { width: 42px; height: 42px; border-radius: 50%; flex: none; background: #fff; padding: 2px; }
+.brand img { width: 44px; height: 44px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(255,255,255,.9); }
 .brand-text { display: flex; flex-direction: column; min-width: 0; }
 .brand-text strong { font-size: .95rem; line-height: 1.2; white-space: nowrap; }
 .brand-text small { color: var(--band-muted); font-size: .75rem; white-space: nowrap; }
@@ -103,7 +103,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   position: relative; isolation: isolate; overflow: hidden;
   display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 32px; align-items: center;
   padding: clamp(26px, 5vw, 52px); border-radius: 24px; color: #fff;
-  background: radial-gradient(ellipse at 10% 0%, rgba(43,179,163,.28), transparent 50%), linear-gradient(150deg, #1e2124 0%, #121315 100%);
+  background: radial-gradient(ellipse at 10% 0%, rgba(240,124,52,.22), transparent 50%), linear-gradient(150deg, #17325a 0%, #0c1b31 100%);
   box-shadow: 0 24px 60px rgba(20,22,25,.14);
 }
 .hero-inner::after { content: ""; position: absolute; z-index: -1; width: 360px; height: 360px; border: 1px solid rgba(255,255,255,.08); border-radius: 50%; right: -150px; bottom: -160px; box-shadow: 0 0 0 34px rgba(255,255,255,.02), 0 0 0 74px rgba(255,255,255,.015); }
@@ -286,10 +286,10 @@ p.hint.danger { color: var(--err); }
 /* ---------- accesso e registrazione (come gestionale) ---------- */
 .login-shell { max-width: 980px; margin: 28px auto; display: grid; grid-template-columns: 1fr .95fr; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; box-shadow: 0 24px 70px rgba(20,22,25,.12); }
 .login-shell.wide { grid-template-columns: .8fr 1.2fr; max-width: 1060px; }
-.login-brand { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(28px, 5vw, 56px); color: #fff; background: radial-gradient(ellipse at 12% 8%, rgba(43,179,163,.32), transparent 46%), linear-gradient(150deg, #1e2124 0%, #121315 100%); }
+.login-brand { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(28px, 5vw, 56px); color: #fff; background: radial-gradient(ellipse at 12% 8%, rgba(240,124,52,.26), transparent 46%), linear-gradient(150deg, #17325a 0%, #0c1b31 100%); }
 .login-brand::after { content: ""; position: absolute; z-index: -1; width: 330px; height: 330px; border: 1px solid rgba(255,255,255,.08); border-radius: 50%; right: -150px; bottom: -130px; box-shadow: 0 0 0 32px rgba(255,255,255,.02), 0 0 0 70px rgba(255,255,255,.015); }
 .brand-mark { display: grid; place-items: center; width: 108px; height: 108px; margin-bottom: 24px; border-radius: 50%; background: #fff; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
-.brand-mark img { width: 96px; height: 96px; border-radius: 50%; }
+.brand-mark img { width: 100px; height: 100px; border-radius: 50%; }
 .login-brand h1 { font-size: clamp(1.9rem, 3.5vw, 2.5rem); line-height: 1.08; letter-spacing: -.04em; margin: 12px 0 16px; max-width: 420px; }
 .login-brand > p { font-size: .98rem; line-height: 1.7; color: #d3d5d8; max-width: 340px; margin: 0; }
 .login-brand ul { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 10px; font-size: .88rem; color: #d3d5d8; }
@@ -430,7 +430,7 @@ p.hint.danger { color: var(--err); }
 .site-footer { background: var(--band); color: var(--band-muted); margin-top: 40px; }
 .footer-inner { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; padding-block: 26px calc(26px + env(safe-area-inset-bottom, 0px)); font-size: .86rem; }
 .footer-brand { display: flex; gap: 12px; align-items: flex-start; }
-.footer-brand img { width: 36px; height: 36px; border-radius: 50%; flex: none; background: #fff; padding: 2px; }
+.footer-brand img { width: 40px; height: 40px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(255,255,255,.9); }
 .footer-inner p { max-width: 48ch; margin: 4px 0 0; }
 .footer-inner strong { color: var(--band-ink); }
 .footer-links { display: flex; flex-direction: column; gap: 6px; }
@@ -480,10 +480,10 @@ body.poster-mode .site-header, body.poster-mode .site-footer { display: none; }
 body.poster-mode { background: #e9e9e6; }
 .poster-tools { display: flex; gap: 8px; align-items: center; max-width: 794px; margin: 16px auto 0; padding: 0 16px; flex-wrap: wrap; }
 .poster-tools .spacer { flex: 1; }
-.poster { --pa: #0f766e; --pb: #17191c; width: min(794px, calc(100% - 32px)); margin: 16px auto 32px; background: #fff; color: #17191c; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,.12); overflow: hidden; display: flex; flex-direction: column; font-family: var(--font); }
+.poster { --pa: #d65a1f; --pb: #10243f; width: min(794px, calc(100% - 32px)); margin: 16px auto 32px; background: #fff; color: #17191c; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,.12); overflow: hidden; display: flex; flex-direction: column; font-family: var(--font); }
 .poster-head { background: var(--pb); color: #fff; display: flex; align-items: center; gap: 18px; padding: 28px 32px; position: relative; }
-.poster-logo { width: 74px; height: 74px; background: #fff; border-radius: 50%; padding: 3px; flex: none; }
-.poster-kicker { font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: #9fd8d0; font-weight: 700; }
+.poster-logo { width: 84px; height: 84px; border-radius: 50%; box-shadow: 0 0 0 3px #fff; flex: none; }
+.poster-kicker { font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: #f5a26c; font-weight: 700; }
 .poster-head h1 { margin: 2px 0 0; font-size: clamp(1.8rem, 5vw, 2.9rem); line-height: 1; letter-spacing: -.02em; color: #fff; }
 .poster-prova { margin-left: auto; flex: none; width: 92px; height: 92px; border-radius: 50%; background: var(--pa); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; text-transform: uppercase; font-size: .78rem; letter-spacing: .1em; }
 .poster-prova b { font-size: 2.2rem; line-height: 1; letter-spacing: 0; }

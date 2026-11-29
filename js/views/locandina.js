@@ -34,7 +34,7 @@ export async function locandina(app, id, annullato) {
     </div>
     <article class="poster" id="poster">
       <header class="poster-head">
-        <img src="assets/logo.svg" alt="" class="poster-logo">
+        <img src="assets/logo.png" alt="" class="poster-logo">
         <div>
           <span class="poster-kicker">Circuito giovanile di tennistavolo · ${esc(STAGIONE)}</span>
           <h1>${esc(NOME_CIRCUITO)}</h1>
@@ -66,8 +66,8 @@ export async function locandina(app, id, annullato) {
 
       <section class="poster-iscr">
         <div>
-          <strong>Iscrizioni online a cura delle società</strong>
-          <span>I responsabili di società iscrivono i ragazzi dal sito del circuito:</span>
+          <strong>${imp.solo_societa ? 'Iscrizioni online a cura delle società' : 'Iscrizioni online'}</strong>
+          <span>${imp.solo_societa ? 'I responsabili di società iscrivono i ragazzi dal sito del circuito:' : 'Genitori e società iscrivono i ragazzi dal sito del circuito:'}</span>
           <span class="poster-link">${esc(linkCorto)}</span>
           ${t.contatto ? `<span>Informazioni: ${esc(t.contatto)}</span>` : ''}
         </div>

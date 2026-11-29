@@ -44,7 +44,7 @@ let loghiCache = '';
 function lato(titolo, testo, punti = []) {
   return `
     <aside class="login-brand">
-      <div class="brand-mark"><img src="assets/logo.svg" alt="Logo Circuito Prime Racchette"></div>
+      <div class="brand-mark"><img src="assets/logo.png" alt="Logo Circuito Prime Racchette"></div>
       <span class="eyebrow">Circuito giovanile di tennistavolo</span>
       <h1>${titolo}</h1>
       <p>${testo}</p>
