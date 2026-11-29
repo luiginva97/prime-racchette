@@ -5,7 +5,9 @@ Portale del circuito di tornei di tennistavolo per ragazzi principianti (fuori q
 ## Cosa fa
 
 - **Sito pubblico**: calendario delle tappe con locandine, pagina di ogni tappa, iscritti, gironi e tabellone in diretta, risultati, classifica del circuito, regolamento.
-- **Iscrizioni online**: genitori e responsabili di società creano un account, aggiungono i giocatori (nome, cognome, anno, società) e li iscrivono alle tappe nella categoria giusta (suggerita dall'anno di nascita).
+- **Iscrizioni online dalle società**: i responsabili di società (abilitati dagli organizzatori) inseriscono i ragazzi con la situazione FITeT (non tesserato, non classificato, fuori quadro) e li iscrivono alle tappe entro la chiusura. I giocatori classificati vengono bloccati. Un interruttore in Organizzazione → Account permette, se serve, di far iscrivere anche i genitori.
+- **Controllo classifica**: gli organizzatori vedono la situazione dichiarata e il numero di tessera di ogni iscritto e la segnano come verificata. Se la società cambia i dati, la verifica decade.
+- **Chiusura iscrizioni**: data di scadenza per ogni tappa (dopo quella data il sito non accetta iscrizioni) e pulsante per chiudere o riaprire subito.
 - **Organizzazione** (solo admin): gestione tappe e locandine, elenco iscritti con presenze ed export CSV, generazione gironi (compagni di società separati), inserimento punteggi set per set da telefono, tabellone a eliminazione con bye, calcolo piazzamenti e punti di circuito, approvazione dei responsabili, società e categorie.
 
 Privacy: in pubblico compaiono solo nome, iniziale del cognome e società. I dati completi sono visibili solo a chi ha inserito il giocatore, al responsabile approvato della sua società e agli organizzatori (regole RLS nel database).

@@ -419,3 +419,8 @@ input[type=checkbox], input[type=radio] { width: auto; accent-color: var(--prima
 }
 .meta .chip { white-space: normal; }
 .isc-head { flex-wrap: wrap; }
+.chip-err { color: var(--err); background: var(--err-bg); }
+.chiusura { margin-top: 14px; font-weight: 600; }
+.fitet-cell { min-width: 150px; }
+.fitet-cell .link-btn { font-size: .82rem; }
+p.hint.danger { color: var(--err); }

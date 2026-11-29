@@ -1,4 +1,4 @@
-import { sb, q, sessione, isAdmin, isResponsabile, elencoSocieta, elencoCategorie, categoriaSuggerita } from '../db.js';
+import { sb, q, sessione, isAdmin, isResponsabile, elencoSocieta, elencoCategorie, categoriaSuggerita, puoIscrivere, STATI_FITET } from '../db.js';
 import { esc, $, $$, toast, modale, conferma, caricamento, vuoto, dataLunga, dataParti, iscrizioniAperte, messaggioErrore } from '../ui.js';
 
 const RUOLI = { genitore: 'Genitore', responsabile: 'Responsabile di società', admin: 'Organizzazione' };
@@ -7,10 +7,11 @@ export async function area(app, _id, annullato) {
   if (!sessione.user) { location.hash = '#accedi'; return; }
   app.innerHTML = `<div class="wrap section">${caricamento()}</div>`;
   const p = sessione.profilo || {};
-  const [societa, categorie, giocatori, tappe] = await Promise.all([
+  const [societa, categorie, giocatori, tappe, iscrive] = await Promise.all([
     elencoSocieta(), elencoCategorie(),
     q(sb.from('giocatori').select('*').order('cognome').order('nome')),
     q(sb.from('tappe').select('*, tappe_categorie(categoria_id)').in('stato', isAdmin() ? ['aperta', 'chiusa', 'in_corso'] : ['aperta']).order('data')),
+    puoIscrivere(),
   ]);
   if (annullato()) return;
   const ids = giocatori.map(g => g.id);
@@ -19,7 +20,10 @@ export async function area(app, _id, annullato) {
   const nomeSoc = id => societa.find(s => s.id === id)?.nome || '—';
 
   const avvisi = [];
-  if (p.ruolo === 'responsabile' && !p.approvato) avvisi.push(`<div class="alert alert-warn">Il tuo account da responsabile di <strong>${esc(nomeSoc(p.societa_id))}</strong> è in attesa di conferma da parte degli organizzatori. Intanto puoi aggiungere e iscrivere i giocatori che inserisci tu.</div>`);
+  if (p.ruolo === 'responsabile' && !p.approvato) avvisi.push(`<div class="alert alert-warn">Il tuo account da responsabile di <strong>${esc(nomeSoc(p.societa_id))}</strong> è in attesa di conferma da parte degli organizzatori. ${iscrive ? 'Intanto puoi aggiungere e iscrivere i giocatori che inserisci tu.' : 'Intanto puoi già inserire i giocatori: potrai iscriverli alle tappe appena l\'account sarà abilitato.'}</div>`);
+  else if (!iscrive) avvisi.push(`<div class="alert alert-warn">Le iscrizioni alle tappe le fanno i responsabili delle società. Puoi inserire qui i dati di tuo figlio: il responsabile della sua società lo vedrà e potrà iscriverlo.</div>`);
+  const daCompletare = giocatori.filter(g => !g.stato_fitet).length;
+  if (daCompletare) avvisi.push(`<div class="alert alert-warn">${daCompletare === 1 ? 'Un giocatore non ha' : `${daCompletare} giocatori non hanno`} ancora la situazione FITeT indicata: serve per iscriverli. Usa "Modifica".</div>`);
   if (!p.societa_id && p.ruolo !== 'admin') avvisi.push(`<div class="alert alert-warn">Non hai ancora indicato la tua società. <button class="link-btn" id="set-soc">Indicala ora</button></div>`);
 
   const tappeVisibili = tappe.filter(t => isAdmin() || iscrizioniAperte(t));
@@ -45,7 +49,7 @@ export async function area(app, _id, annullato) {
 
       <section class="block">
         <h2>Iscrizioni alle tappe</h2>
-        <div id="lista-isc">${!tappeVisibili.length ? vuoto('Nessuna tappa con iscrizioni aperte', 'Quando gli organizzatori apriranno le iscrizioni a una tappa la troverai qui.') : !giocatori.length ? vuoto('Aggiungi prima un giocatore', 'Poi potrai iscriverlo alle tappe aperte.') : tappeVisibili.map(t => cardIscrizioni(t, giocatori, iscrizioni, categorie)).join('')}</div>
+        <div id="lista-isc">${!tappeVisibili.length ? vuoto('Nessuna tappa con iscrizioni aperte', 'Quando gli organizzatori apriranno le iscrizioni a una tappa la troverai qui.') : !giocatori.length ? vuoto('Aggiungi prima un giocatore', 'Poi potrai iscriverlo alle tappe aperte.') : tappeVisibili.map(t => cardIscrizioni(t, giocatori, iscrizioni, categorie, iscrive)).join('')}</div>
       </section>
     </div>`;
 
@@ -87,13 +91,14 @@ export async function area(app, _id, annullato) {
 
 function tabellaGiocatori(giocatori, nomeSoc, categorie) {
   return `<div class="table-scroll"><table class="table">
-    <thead><tr><th>Giocatore</th><th class="num">Anno</th><th>Società</th><th>Categoria</th><th class="actions"><span class="sr-only">Azioni</span></th></tr></thead>
+    <thead><tr><th>Giocatore</th><th class="num">Anno</th><th>Società</th><th>Categoria</th><th>FITeT</th><th class="actions"><span class="sr-only">Azioni</span></th></tr></thead>
     <tbody>${giocatori.map(g => `
       <tr data-nome="${esc((g.nome + ' ' + g.cognome).toLowerCase())}">
         <td><strong>${esc(g.nome)} ${esc(g.cognome)}</strong>${g.sesso ? ` <small class="muted">${g.sesso}</small>` : ''}</td>
         <td class="num">${g.anno_nascita || '–'}</td>
         <td>${esc(nomeSoc(g.societa_id))}</td>
         <td>${esc(categoriaSuggerita(categorie, g.anno_nascita)?.nome || '–')}</td>
+        <td>${badgeFitet(g)}</td>
         <td class="actions">
           <button class="btn btn-ghost btn-sm" data-modifica="${g.id}">Modifica</button>
           <button class="icon-btn danger" data-elimina="${g.id}" aria-label="Elimina ${esc(g.nome)}" title="Elimina">✕</button>
@@ -101,7 +106,14 @@ function tabellaGiocatori(giocatori, nomeSoc, categorie) {
       </tr>`).join('')}</tbody></table></div>`;
 }
 
-function cardIscrizioni(t, giocatori, iscrizioni, categorie) {
+export function badgeFitet(g) {
+  if (!g.stato_fitet) return '<span class="chip chip-warn">Da indicare</span>';
+  if (g.stato_fitet === 'classificato') return '<span class="chip chip-err">Classificato: non ammesso</span>';
+  const testo = { non_tesserato: 'Non tesserato', non_classificato: 'Non classificato', fuori_quadro: 'Fuori quadro' }[g.stato_fitet];
+  return `<span class="chip ${g.classifica_verificata ? 'chip-ok' : 'chip-muted'}" title="${g.classifica_verificata ? 'Verificato dagli organizzatori' : 'Dichiarato, da verificare'}">${testo}${g.classifica_verificata ? ' ✓' : ''}</span>`;
+}
+
+function cardIscrizioni(t, giocatori, iscrizioni, categorie, iscrive) {
   const d = dataParti(t.data);
   const cats = (t.tappe_categorie || []).map(tc => categorie.find(c => c.id === tc.categoria_id)).filter(Boolean).sort((a, b) => a.ordine - b.ordine);
   const nIscritti = iscrizioni.filter(i => i.tappa_id === t.id).length;
@@ -124,7 +136,10 @@ function cardIscrizioni(t, giocatori, iscrizioni, categorie) {
           const sugg = categoriaSuggerita(cats, g.anno_nascita);
           return `<tr data-nome="${esc((g.nome + ' ' + g.cognome).toLowerCase())}">
             <td><strong>${esc(g.nome)} ${esc(g.cognome)}</strong></td>
-            <td class="isc-cell">${mie.length ? mie.map(i => `<span class="chip chip-ok">Iscritto · ${esc(categorie.find(c => c.id === i.categoria_id)?.nome || '')}</span> <button class="link-btn danger" data-ritira="${i.id}">Ritira</button>`).join(' ') : `
+            <td class="isc-cell">${mie.length ? mie.map(i => `<span class="chip chip-ok">Iscritto · ${esc(categorie.find(c => c.id === i.categoria_id)?.nome || '')}</span> ${iscrive || isAdmin() ? `<button class="link-btn danger" data-ritira="${i.id}">Ritira</button>` : ''}`).join(' ')
+              : !iscrive ? '<span class="muted">Non iscritto</span>'
+              : !g.stato_fitet ? '<span class="muted">Indica prima la situazione FITeT</span>'
+              : g.stato_fitet === 'classificato' ? '<span class="muted">Non ammesso (classificato)</span>' : `
               <label class="sr-only" for="cat-${t.id}-${g.id}">Categoria per ${esc(g.nome)}</label>
               <select id="cat-${t.id}-${g.id}" class="select-sm">
                 ${cats.map(c => `<option value="${c.id}" ${sugg?.id === c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}
@@ -159,6 +174,16 @@ function formGiocatore(g, societa, fatto) {
         </select>
         ${bloccata ? '<small class="hint">Come responsabile aggiungi giocatori della tua società.</small>' : ''}
       </div>
+      <div class="grid-2">
+        <div class="field"><label for="g-fitet">Situazione FITeT</label>
+          <select id="g-fitet" required>
+            <option value="">Scegli…</option>
+            ${Object.entries(STATI_FITET).map(([k, v]) => `<option value="${k}" ${g?.stato_fitet === k ? 'selected' : ''}>${v}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field" id="g-tessera-wrap"><label for="g-tessera">N. tessera FITeT <span class="opt">se tesserato</span></label><input id="g-tessera" inputmode="numeric" value="${esc(g?.tessera_fitet || '')}"></div>
+      </div>
+      <p class="hint" id="g-fitet-hint">Il circuito è riservato a giocatori non classificati o fuori quadro. Gli organizzatori verificano la classifica federale prima della tappa.</p>
       <div class="field"><label for="g-note">Note <span class="opt">facoltativo</span></label><input id="g-note" value="${esc(g?.note || '')}"></div>
       <p class="form-error" id="g-err" role="alert" hidden></p>
       <div class="row-end">
@@ -166,6 +191,15 @@ function formGiocatore(g, societa, fatto) {
         <button type="submit" class="btn btn-primary">${g ? 'Salva modifiche' : 'Aggiungi giocatore'}</button>
       </div>
     </form>`, (el, chiudi) => {
+    const selF = el.querySelector('#g-fitet'), hint = el.querySelector('#g-fitet-hint');
+    const aggF = () => {
+      el.querySelector('#g-tessera-wrap').hidden = !selF.value || selF.value === 'non_tesserato';
+      const no = selF.value === 'classificato';
+      hint.textContent = no ? 'I giocatori con classifica federale non possono partecipare al circuito: puoi salvarlo, ma non iscriverlo.' : 'Il circuito è riservato a giocatori non classificati o fuori quadro. Gli organizzatori verificano la classifica federale prima della tappa.';
+      hint.classList.toggle('danger', no);
+    };
+    selF.addEventListener('change', aggF);
+    aggF();
     el.querySelector('#f-g').addEventListener('submit', async e => {
       e.preventDefault();
       const err = el.querySelector('#g-err');
@@ -176,8 +210,11 @@ function formGiocatore(g, societa, fatto) {
         sesso: el.querySelector('#g-sesso').value || null,
         societa_id: Number(el.querySelector('#g-soc').value) || null,
         note: el.querySelector('#g-note').value.trim() || null,
+        stato_fitet: selF.value || null,
+        tessera_fitet: selF.value && selF.value !== 'non_tesserato' ? (el.querySelector('#g-tessera').value.trim() || null) : null,
       };
       const manca = [];
+      if (!dati.stato_fitet) manca.push('situazione FITeT');
       if (!dati.nome) manca.push('nome');
       if (!dati.cognome) manca.push('cognome');
       if (!dati.societa_id) manca.push('società');

@@ -1,4 +1,4 @@
-import { sb, sessione, elencoSocieta } from '../db.js';
+import { sb, sessione, elencoSocieta, impostazioni } from '../db.js';
 import { esc, $, toast, messaggioErrore } from '../ui.js';
 
 const urlRitorno = () => location.origin + location.pathname;
@@ -51,18 +51,19 @@ export async function accedi(app) {
 
 export async function registrati(app) {
   if (sessione.user) { location.hash = '#area'; return; }
-  const societa = await elencoSocieta();
+  const [societa, imp] = await Promise.all([elencoSocieta(), impostazioni()]);
+  const solo = imp.solo_societa;
   app.innerHTML = `
     <div class="wrap section auth">
       <div class="card auth-card wide">
         <h1>Crea il tuo account</h1>
-        <p class="muted">Serve una sola volta: poi potrai aggiungere i giocatori e iscriverli alle tappe.</p>
+        <p class="muted">${solo ? 'Le iscrizioni alle tappe le fanno i responsabili delle società. Crea il tuo account da responsabile: dopo l\'abilitazione potrai iscrivere i tuoi ragazzi.' : 'Serve una sola volta: poi potrai aggiungere i giocatori e iscriverli alle tappe.'}</p>
         <form id="f-reg" novalidate>
           <fieldset class="field">
             <legend>Ti registri come</legend>
             <div class="choice-row">
-              <label class="choice"><input type="radio" name="ruolo" value="genitore" checked><span><strong>Genitore</strong><small>Iscrivo mio figlio o mia figlia</small></span></label>
-              <label class="choice"><input type="radio" name="ruolo" value="responsabile"><span><strong>Responsabile di società</strong><small>Iscrivo i ragazzi della mia società</small></span></label>
+              <label class="choice"><input type="radio" name="ruolo" value="responsabile" ${solo ? 'checked' : ''}><span><strong>Responsabile di società</strong><small>Iscrivo i ragazzi della mia società</small></span></label>
+              <label class="choice"><input type="radio" name="ruolo" value="genitore" ${solo ? '' : 'checked'}><span><strong>Genitore</strong><small>${solo ? 'Inserisco i dati di mio figlio: lo iscrive la società' : 'Iscrivo mio figlio o mia figlia'}</small></span></label>
             </div>
           </fieldset>
           <div class="grid-2">
@@ -85,7 +86,7 @@ export async function registrati(app) {
             <div class="field"><label for="r-soc-nome">Nome della società</label><input id="r-soc-nome"></div>
             <div class="field"><label for="r-soc-citta">Città</label><input id="r-soc-citta"></div>
           </div>
-          <p class="hint" id="r-resp-hint" hidden>Gli account da responsabile vengono abilitati dagli organizzatori. Nel frattempo puoi già aggiungere e iscrivere giocatori.</p>
+          <p class="hint" id="r-resp-hint" ${solo ? '' : 'hidden'}>Gli account da responsabile vengono abilitati dagli organizzatori. Nel frattempo puoi già inserire i giocatori della tua società.</p>
           <div class="field"><label for="r-pass">Password</label><input id="r-pass" type="password" autocomplete="new-password" minlength="8" required><small class="hint">Almeno 8 caratteri.</small></div>
           <label class="check"><input type="checkbox" id="r-privacy"> <span>Ho letto l'<a href="#privacy" target="_blank">informativa privacy</a> e dichiaro di essere genitore/tutore del giocatore o responsabile autorizzato della società.</span></label>
           <p class="form-error" id="r-err" role="alert" hidden></p>

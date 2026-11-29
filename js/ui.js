@@ -45,6 +45,17 @@ export function iscrizioniAperte(t) {
   return t.stato === 'aperta' && (!t.scadenza_iscrizioni || oggiISO() <= t.scadenza_iscrizioni);
 }
 
+/** "Iscrizioni aperte fino a giovedì 10 dicembre (ancora 3 giorni)" */
+export function testoChiusura(t) {
+  if (!iscrizioniAperte(t)) return t.stato === 'aperta' || t.stato === 'chiusa' ? 'Iscrizioni chiuse.' : '';
+  if (!t.scadenza_iscrizioni) return 'Iscrizioni aperte.';
+  const [y, m, d] = t.scadenza_iscrizioni.split('-').map(Number);
+  const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
+  const giorni = Math.round((new Date(y, m - 1, d) - oggi) / 86400000);
+  const quando = giorni === 0 ? 'chiudono oggi' : giorni === 1 ? 'chiudono domani' : `ancora ${giorni} giorni`;
+  return `Iscrizioni aperte fino a ${dataLunga(t.scadenza_iscrizioni)} (${quando}).`;
+}
+
 export function statoChip(t) {
   let s = STATI_TAPPA[t.stato] || STATI_TAPPA.bozza;
   if (t.stato === 'aperta' && !iscrizioniAperte(t)) s = STATI_TAPPA.chiusa;

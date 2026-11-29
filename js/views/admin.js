@@ -1,5 +1,6 @@
 // Pannello organizzatori.
-import { sb, q, sessione, isAdmin, elencoSocieta, elencoCategorie } from '../db.js';
+import { sb, q, sessione, isAdmin, elencoSocieta, elencoCategorie, impostazioni, STATI_FITET } from '../db.js';
+import { badgeFitet } from './area.js';
 import { esc, $, $$, toast, modale, conferma, caricamento, vuoto, dataBreve, statoChip, scaricaCSV, messaggioErrore, STATI_TAPPA } from '../ui.js';
 import { renderGara } from './gara.js';
 
@@ -62,9 +63,21 @@ async function sezTappe(el) {
         <td>${statoChip(t)}</td>
         <td>${(t.tappe_categorie || []).map(tc => esc(categorie.find(c => c.id === tc.categoria_id)?.nome || '')).join(', ') || '<span class="muted">nessuna</span>'}</td>
         <td class="num">${n(t.id)}</td>
-        <td class="actions"><a class="btn btn-ghost btn-sm" href="#tappa-${t.id}">Apri</a><button class="btn btn-ghost btn-sm" data-mod="${t.id}">Modifica</button><button class="icon-btn danger" data-del="${t.id}" aria-label="Elimina ${esc(t.titolo)}" title="Elimina">✕</button></td>
+        <td class="actions">${t.stato === 'aperta' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:chiusa">Chiudi iscrizioni</button>` : t.stato === 'chiusa' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:aperta">Riapri iscrizioni</button>` : t.stato === 'bozza' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:aperta">Pubblica e apri</button>` : ''}<a class="btn btn-ghost btn-sm" href="#tappa-${t.id}">Apri</a><button class="btn btn-ghost btn-sm" data-mod="${t.id}">Modifica</button><button class="icon-btn danger" data-del="${t.id}" aria-label="Elimina ${esc(t.titolo)}" title="Elimina">✕</button></td>
       </tr>`).join('')}</tbody></table></div>` : vuoto('Nessuna tappa', 'Crea la prima tappa della stagione.')}`;
   $('#nuova-tappa').addEventListener('click', () => formTappa(null, categorie));
+  $$('[data-stato]', el).forEach(b => b.addEventListener('click', async () => {
+    const [id, nuovo] = b.dataset.stato.split(':');
+    const t = tappe.find(x => x.id === Number(id));
+    const agg = { stato: nuovo };
+    // riaprendo dopo la scadenza, la scadenza va spostata
+    if (nuovo === 'aperta' && t.scadenza_iscrizioni && t.scadenza_iscrizioni < new Date().toISOString().slice(0, 10)) agg.scadenza_iscrizioni = null;
+    try {
+      await q(sb.from('tappe').update(agg).eq('id', t.id));
+      toast(nuovo === 'chiusa' ? 'Iscrizioni chiuse.' : agg.scadenza_iscrizioni === null ? 'Iscrizioni riaperte. La scadenza era passata: è stata tolta, impostane una nuova da Modifica.' : 'Iscrizioni aperte.');
+      mostra();
+    } catch (e) { toast(messaggioErrore(e), 'error'); }
+  }));
   $$('[data-mod]', el).forEach(b => b.addEventListener('click', () => formTappa(tappe.find(t => t.id === Number(b.dataset.mod)), categorie)));
   $$('[data-del]', el).forEach(b => b.addEventListener('click', async () => {
     const t = tappe.find(x => x.id === Number(b.dataset.del));
@@ -160,23 +173,26 @@ async function sezIscrizioni(el) {
   el.innerHTML = `<div class="toolbar">${selettoreTappa(tappe)}<div class="row-wrap"><button class="btn btn-ghost btn-sm" id="agg-isc">+ Iscrivi un giocatore</button><button class="btn btn-ghost btn-sm" id="csv">Scarica elenco (CSV)</button></div></div><div id="isc-body">${caricamento()}</div>`;
   $('#sel-tappa').addEventListener('change', e => { stato.tappaId = Number(e.target.value); mostra(); });
   const tappa = tappe.find(t => t.id === stato.tappaId);
-  const isc = await q(sb.from('iscrizioni').select('*, giocatore:giocatore_id(nome, cognome, anno_nascita, sesso, societa_id)').eq('tappa_id', tappa.id));
+  const isc = await q(sb.from('iscrizioni').select('*, giocatore:giocatore_id(id, nome, cognome, anno_nascita, sesso, societa_id, stato_fitet, tessera_fitet, classifica_verificata)').eq('tappa_id', tappa.id));
+  const daVerificare = isc.filter(i => !i.giocatore?.classifica_verificata).length;
   const profili = await q(sb.from('profili').select('id, nome, cognome, ruolo'));
   const nomeSoc = id => societa.find(s => s.id === id)?.nome || '';
   const chi = id => { const p = profili.find(x => x.id === id); return p ? `${p.nome} ${p.cognome}`.trim() + (p.ruolo === 'responsabile' ? ' (resp.)' : '') : ''; };
   const cats = categorie.filter(c => (tappa.tappe_categorie || []).some(tc => tc.categoria_id === c.id) || isc.some(i => i.categoria_id === c.id));
   const body = $('#isc-body');
-  body.innerHTML = isc.length ? cats.map(c => {
+  body.innerHTML = (daVerificare ? `<div class="alert alert-warn">${daVerificare === 1 ? '1 iscritto ha' : `${daVerificare} iscritti hanno`} la classifica FITeT ancora da verificare. Controlla sul sito federale (numero di tessera) e segna "Verifica".</div>` : '') + (isc.length ? cats.map(c => {
     const righe = isc.filter(i => i.categoria_id === c.id).sort((a, b) => (a.giocatore?.cognome || '').localeCompare(b.giocatore?.cognome || ''));
     const presenti = righe.filter(r => r.presente !== false).length;
     return `<section class="block">
       <h3>${esc(c.nome)} <span class="count">${righe.length} iscritti · ${presenti} presenti</span></h3>
       ${righe.length ? `<div class="table-scroll"><table class="table compact">
-        <thead><tr><th>Giocatore</th><th class="num">Anno</th><th>Società</th><th>Iscritto da</th><th>Presenza</th><th class="actions"><span class="sr-only">Azioni</span></th></tr></thead>
+        <thead><tr><th>Giocatore</th><th class="num">Anno</th><th>Società</th><th>Classifica FITeT</th><th>Iscritto da</th><th>Presenza</th><th class="actions"><span class="sr-only">Azioni</span></th></tr></thead>
         <tbody>${righe.map(r => `<tr>
           <td><strong>${esc(r.giocatore?.cognome)} ${esc(r.giocatore?.nome)}</strong></td>
           <td class="num">${r.giocatore?.anno_nascita || '–'}</td>
           <td>${esc(nomeSoc(r.giocatore?.societa_id))}</td>
+          <td class="fitet-cell">${badgeFitet(r.giocatore || {})}${r.giocatore?.tessera_fitet ? `<small class="block muted selectable">Tess. ${esc(r.giocatore.tessera_fitet)}</small>` : ''}
+            <button class="link-btn" data-verifica="${r.giocatore?.id}">${r.giocatore?.classifica_verificata ? 'Annulla verifica' : 'Verifica'}</button></td>
           <td class="muted">${esc(chi(r.creato_da))}</td>
           <td><div class="seg" role="group" aria-label="Presenza">
             <button class="${r.presente === true ? 'on ok' : ''}" data-pres="${r.id}:true">Presente</button>
@@ -185,7 +201,7 @@ async function sezIscrizioni(el) {
           <td class="actions"><button class="icon-btn danger" data-rim="${r.id}" aria-label="Rimuovi iscrizione" title="Rimuovi iscrizione">✕</button></td>
         </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nessun iscritto in questa categoria.</p>'}
     </section>`;
-  }).join('') : vuoto('Nessun iscritto a questa tappa', 'Le iscrizioni fatte da genitori e società compariranno qui.');
+  }).join('') : vuoto('Nessun iscritto a questa tappa', 'Le iscrizioni fatte dalle società compariranno qui.'));
 
   $$('[data-pres]', body).forEach(b => b.addEventListener('click', async () => {
     const [id, val] = b.dataset.pres.split(':');
@@ -199,17 +215,42 @@ async function sezIscrizioni(el) {
       if (nuovo !== null) b.className = `on ${nuovo ? 'ok' : 'no'}`;
     } catch (e) { toast(messaggioErrore(e), 'error'); }
   }));
+  $$('[data-verifica]', body).forEach(b => b.addEventListener('click', () => verificaClassifica(isc.find(i => i.giocatore?.id === Number(b.dataset.verifica)).giocatore)));
   $$('[data-rim]', body).forEach(b => b.addEventListener('click', async () => {
     const r = isc.find(i => i.id === Number(b.dataset.rim));
     if (!await conferma('Rimuovere l\'iscrizione?', `${esc(r.giocatore?.nome)} ${esc(r.giocatore?.cognome)} non sarà più iscritto a questa tappa.`, 'Rimuovi', true)) return;
     try { await q(sb.from('iscrizioni').delete().eq('id', r.id)); toast('Iscrizione rimossa.'); mostra(); } catch (e) { toast(messaggioErrore(e), 'error'); }
   }));
   $('#csv').addEventListener('click', () => {
-    const righe = [['Categoria', 'Cognome', 'Nome', 'Anno', 'Sesso', 'Società', 'Iscritto da', 'Presenza']];
-    for (const r of isc) righe.push([categorie.find(c => c.id === r.categoria_id)?.nome, r.giocatore?.cognome, r.giocatore?.nome, r.giocatore?.anno_nascita, r.giocatore?.sesso, nomeSoc(r.giocatore?.societa_id), chi(r.creato_da), r.presente === true ? 'presente' : r.presente === false ? 'assente' : '']);
+    const righe = [['Categoria', 'Cognome', 'Nome', 'Anno', 'Sesso', 'Società', 'Situazione FITeT', 'Tessera', 'Classifica verificata', 'Iscritto da', 'Presenza']];
+    for (const r of isc) righe.push([categorie.find(c => c.id === r.categoria_id)?.nome, r.giocatore?.cognome, r.giocatore?.nome, r.giocatore?.anno_nascita, r.giocatore?.sesso, nomeSoc(r.giocatore?.societa_id), STATI_FITET[r.giocatore?.stato_fitet] || '', r.giocatore?.tessera_fitet || '', r.giocatore?.classifica_verificata ? 'sì' : 'no', chi(r.creato_da), r.presente === true ? 'presente' : r.presente === false ? 'assente' : '']);
     scaricaCSV(`iscritti-${tappa.data}.csv`, righe);
   });
   $('#agg-isc').addEventListener('click', () => iscriviDaAdmin(tappa, cats, isc));
+}
+
+function verificaClassifica(g) {
+  if (!g) return;
+  modale('Classifica FITeT', `
+    <form id="f-v">
+      <p><strong>${esc(g.nome)} ${esc(g.cognome)}</strong>${g.tessera_fitet ? ` · tessera <span class="selectable">${esc(g.tessera_fitet)}</span>` : ''}</p>
+      <p class="hint">Controlla la classifica sul sito della FITeT, poi conferma la situazione corretta.</p>
+      <div class="field"><label for="v-stato">Situazione</label>
+        <select id="v-stato">${Object.entries(STATI_FITET).map(([k, v]) => `<option value="${k}" ${g.stato_fitet === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      <label class="check"><input type="checkbox" id="v-ok" ${g.classifica_verificata ? 'checked' : ''}> Classifica verificata</label>
+      <div class="row-end"><button type="button" class="btn btn-ghost" data-chiudi>Annulla</button><button class="btn btn-primary">Salva</button></div>
+    </form>`, (el, chiudi) => {
+    el.querySelector('#f-v').addEventListener('submit', async e => {
+      e.preventDefault();
+      const stato = el.querySelector('#v-stato').value;
+      try {
+        await q(sb.from('giocatori').update({ stato_fitet: stato, classifica_verificata: el.querySelector('#v-ok').checked }).eq('id', g.id));
+        chiudi();
+        toast(stato === 'classificato' ? 'Salvato: il giocatore risulta classificato, valuta se rimuovere l\'iscrizione.' : 'Classifica aggiornata.', stato === 'classificato' ? 'warn' : 'ok');
+        mostra();
+      } catch (ex) { toast(messaggioErrore(ex), 'error'); }
+    });
+  });
 }
 
 async function iscriviDaAdmin(tappa, cats, isc) {
@@ -264,12 +305,19 @@ async function sezGara(el) {
 
 // ================= ACCOUNT =================
 async function sezAccount(el) {
-  const [profili, societa, admins] = await Promise.all([
-    q(sb.from('profili').select('*').order('created_at', { ascending: false })), elencoSocieta(), q(sb.from('admin_emails').select('*')),
+  const [profili, societa, admins, imp] = await Promise.all([
+    q(sb.from('profili').select('*').order('created_at', { ascending: false })), elencoSocieta(), q(sb.from('admin_emails').select('*')), impostazioni(true),
   ]);
   const nomeSoc = id => societa.find(s => s.id === id)?.nome || '—';
   const attesa = profili.filter(p => p.ruolo === 'responsabile' && !p.approvato);
   el.innerHTML = `
+    <section class="block card">
+      <h3>Chi può iscrivere i giocatori alle tappe</h3>
+      <div class="choice-row">
+        <label class="choice"><input type="radio" name="chi-iscrive" value="true" ${imp.solo_societa ? 'checked' : ''}><span><strong>Solo i responsabili di società</strong><small>I genitori possono inserire i dati, ma l'iscrizione la fa la società</small></span></label>
+        <label class="choice"><input type="radio" name="chi-iscrive" value="false" ${imp.solo_societa ? '' : 'checked'}><span><strong>Società e genitori</strong><small>Anche i genitori iscrivono direttamente</small></span></label>
+      </div>
+    </section>
     <section class="block">
       <h3>Responsabili da approvare <span class="count">${attesa.length}</span></h3>
       ${attesa.length ? `<div class="table-scroll"><table class="table compact"><tbody>${attesa.map(p => `<tr>
@@ -292,6 +340,13 @@ async function sezAccount(el) {
       <ul class="plain-list">${admins.map(a => `<li><span class="selectable">${esc(a.email)}</span>${a.email !== sessione.user.email ? `<button class="link-btn danger" data-rimadm="${esc(a.email)}">Rimuovi</button>` : '<small class="muted">tu</small>'}</li>`).join('')}</ul>
       <form id="f-adm" class="row-wrap"><label class="sr-only" for="adm-email">Email nuovo organizzatore</label><input id="adm-email" type="email" placeholder="email@esempio.it"><button class="btn btn-ghost btn-sm">Aggiungi organizzatore</button></form>
     </section>`;
+  $$('input[name=chi-iscrive]', el).forEach(r => r.addEventListener('change', async () => {
+    try {
+      await q(sb.from('impostazioni').update({ solo_societa: r.value === 'true' }).eq('id', 1));
+      await impostazioni(true);
+      toast(r.value === 'true' ? 'Ora iscrivono solo i responsabili di società.' : 'Ora possono iscrivere anche i genitori.');
+    } catch (e) { toast(messaggioErrore(e), 'error'); }
+  }));
   $$('[data-ok]', el).forEach(b => b.addEventListener('click', async () => {
     try { await q(sb.from('profili').update({ approvato: true }).eq('id', b.dataset.ok)); toast('Responsabile approvato.'); mostra(); } catch (e) { toast(messaggioErrore(e), 'error'); }
   }));

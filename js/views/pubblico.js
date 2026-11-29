@@ -1,5 +1,5 @@
 import { sb, q, sessione, elencoSocieta, elencoCategorie, nomiPubblici } from '../db.js';
-import { esc, dataParti, dataLunga, dataBreve, statoChip, iscrizioniAperte, caricamento, vuoto, oggiISO, $, $$ } from '../ui.js';
+import { esc, dataParti, dataLunga, dataBreve, statoChip, iscrizioniAperte, testoChiusura, caricamento, vuoto, oggiISO, $, $$ } from '../ui.js';
 import { NOME_CIRCUITO, STAGIONE, SOCIETA_PROMOTRICE, EMAIL_CONTATTO } from '../config.js';
 import { renderGara } from './gara.js';
 import { TABELLA_PUNTI, PUNTI_PARTECIPAZIONE } from '../torneo.js';
@@ -36,7 +36,7 @@ export async function home(app, _id, annullato) {
           <h1>${esc(NOME_CIRCUITO)}</h1>
           <p class="lead">I tornei di tennistavolo per chi ha appena preso in mano la racchetta. Ragazzi fuori quadro o non ancora classificati, società della zona, una classifica che si costruisce tappa dopo tappa.</p>
           <div class="hero-cta">
-            <a class="btn btn-accent btn-lg" href="${sessione.user ? '#area' : '#registrati'}">Iscrivi un giocatore</a>
+            <a class="btn btn-accent btn-lg" href="${sessione.user ? '#area' : '#registrati'}">Area società</a>
             <a class="btn btn-ghost-light btn-lg" href="#tappe">Vedi le tappe</a>
           </div>
         </div>
@@ -57,9 +57,9 @@ export async function home(app, _id, annullato) {
       <div class="wrap section">
         <h2>Come ci si iscrive</h2>
         <ol class="steps">
-          <li><strong>Crea un account</strong><span>Come genitore o come responsabile della tua società.</span></li>
-          <li><strong>Aggiungi il giocatore</strong><span>Nome, cognome, anno di nascita e società di appartenenza.</span></li>
-          <li><strong>Scegli le tappe</strong><span>Iscrivi il ragazzo alle date che preferisci, nella sua categoria. Puoi ritirarlo fino alla chiusura.</span></li>
+          <li><strong>La società crea l'account</strong><span>Il responsabile si registra e viene abilitato dagli organizzatori.</span></li>
+          <li><strong>Inserisce i ragazzi</strong><span>Nome, cognome, anno di nascita e situazione FITeT: non classificato o fuori quadro.</span></li>
+          <li><strong>Li iscrive alle tappe</strong><span>Sceglie le date e la categoria entro la chiusura delle iscrizioni. La classifica viene verificata dagli organizzatori.</span></li>
         </ol>
       </div>
     </section>
@@ -145,8 +145,9 @@ export async function tappa(app, id, annullato) {
           </dl>
           ${cats.length ? `<p class="cats">${cats.map(c => `<span class="tag">${esc(c.nome)}${c.descrizione ? ` · ${esc(c.descrizione)}` : ''}</span>`).join('')}</p>` : ''}
           ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
+          ${testoChiusura(t) ? `<p class="chiusura">${esc(testoChiusura(t))}${aperte ? ' Le iscrizioni le fanno i responsabili delle società.' : ''}</p>` : ''}
           <div class="hero-cta">
-            ${aperte ? `<a class="btn btn-accent btn-lg" href="${sessione.user ? '#area' : '#registrati'}">Iscrivi un giocatore</a>` : ''}
+            ${aperte ? `<a class="btn btn-accent btn-lg" href="${sessione.user ? '#area' : '#accedi'}">Area società: iscrivi i giocatori</a>` : ''}
             ${isPdf ? `<a class="btn btn-ghost-light" href="${esc(t.locandina_url)}" target="_blank" rel="noopener">Apri la locandina (PDF)</a>` : ''}
           </div>
         </div>
@@ -267,7 +268,7 @@ export async function regolamento(app) {
       <h1>Regolamento</h1>
       <p class="muted">Bozza da completare a cura dell'organizzazione.</p>
       <h2>Chi può partecipare</h2>
-      <p>Ragazzi principianti, fuori quadro nella classifica federale FITeT o non classificati, tesserati per una società partecipante o iscritti da un genitore.</p>
+      <p>Ragazzi principianti, fuori quadro nella classifica federale FITeT o non classificati (anche non tesserati). I giocatori con classifica federale non sono ammessi. Al momento dell'iscrizione la società dichiara la situazione FITeT e il numero di tessera; gli organizzatori la verificano prima della tappa.</p>
       <h2>Categorie</h2>
       <ul>${categorie.map(c => `<li><strong>${esc(c.nome)}</strong>${c.descrizione ? `: ${esc(c.descrizione)}` : ''}</li>`).join('')}</ul>
       <h2>Formula di gioco</h2>
@@ -279,7 +280,8 @@ export async function regolamento(app) {
         <tr><td>Oltre</td><td class="num">${PUNTI_PARTECIPAZIONE}</td></tr></tbody></table>
       <p>Chi non supera il girone si classifica a pari merito con chi ha chiuso il girone nella stessa posizione.</p>
       <h2>Iscrizioni</h2>
-      <p>Le iscrizioni si fanno online, da un genitore o dal responsabile della società, entro la data indicata per ogni tappa. Fino alla chiusura è possibile ritirare un giocatore dalla propria area.</p>
+      <p>Le iscrizioni si fanno online dal responsabile della società, entro la data di chiusura indicata per ogni tappa. Dopo la chiusura non si accettano nuove iscrizioni dal sito: per casi particolari contattare gli organizzatori. Fino alla chiusura è possibile ritirare un giocatore.</p>
+      <p>Locandina e informazioni di ogni tappa sono pubblicate nella pagina della tappa.</p>
     </div>`;
 }
 

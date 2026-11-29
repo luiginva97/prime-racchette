@@ -55,6 +55,26 @@ export async function elencoCategorie(forza = false) {
   return cacheCategorie;
 }
 
+export const STATI_FITET = {
+  non_tesserato: 'Non tesserato FITeT',
+  non_classificato: 'Tesserato, non classificato',
+  fuori_quadro: 'Tesserato, fuori quadro',
+  classificato: 'Tesserato con classifica',
+};
+
+let cacheImpostazioni = null;
+export async function impostazioni(forza = false) {
+  if (!cacheImpostazioni || forza) cacheImpostazioni = (await q(sb.from('impostazioni').select('*').eq('id', 1).maybeSingle())) || { solo_societa: true };
+  return cacheImpostazioni;
+}
+
+/** Chi è collegato può iscrivere giocatori? */
+export async function puoIscrivere() {
+  if (!sessione.user) return false;
+  if (isAdmin() || isResponsabile()) return true;
+  return !(await impostazioni()).solo_societa;
+}
+
 export function categoriaSuggerita(categorie, anno) {
   if (!anno) return null;
   return categorie.find(c => (c.anno_da == null || anno >= c.anno_da) && (c.anno_a == null || anno <= c.anno_a)) || null;

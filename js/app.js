@@ -34,14 +34,14 @@ function aggiornaNav(nome) {
   if (sessione.user) {
     u.innerHTML = `
       ${isAdmin() ? '<a href="#admin" data-nav="admin">Organizzazione</a>' : ''}
-      <a href="#area" data-nav="area" class="nav-cta">I miei giocatori</a>
+      <a href="#area" data-nav="area" class="nav-cta">Giocatori e iscrizioni</a>
       <button class="link-btn" id="esci">Esci</button>`;
     $('#esci').addEventListener('click', async () => {
       await sb.auth.signOut();
       location.hash = '#home';
     });
   } else {
-    u.innerHTML = `<a href="#accedi" data-nav="accedi">Accedi</a><a href="#registrati" class="nav-cta" data-nav="registrati">Iscrivi un giocatore</a>`;
+    u.innerHTML = `<a href="#accedi" data-nav="accedi">Accedi</a><a href="#registrati" class="nav-cta" data-nav="registrati">Registra la società</a>`;
   }
   $$('[data-nav]', u).forEach(a => a.classList.toggle('active', a.dataset.nav === nome));
 }
