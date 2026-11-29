@@ -30,19 +30,19 @@ function cardTappa(t, categorie) {
 export async function home(app, _id, annullato) {
   app.innerHTML = `
     <section class="hero">
-      <div class="wrap hero-inner">
+      <div class="wrap"><div class="hero-inner">
         <div class="hero-text">
-          <p class="eyebrow">Stagione ${esc(STAGIONE)}</p>
+          <span class="eyebrow">Circuito giovanile di tennistavolo</span>
           <h1>${esc(NOME_CIRCUITO)}</h1>
-          <p class="lead">I tornei di tennistavolo per chi ha appena preso in mano la racchetta. Ragazzi fuori quadro o non ancora classificati, società della zona, una classifica che si costruisce tappa dopo tappa.</p>
+          <p class="lead">I tornei per chi ha appena preso in mano la racchetta. Ragazzi fuori quadro o non ancora classificati, le società della zona, una classifica che si costruisce tappa dopo tappa.</p>
           <div class="hero-cta">
-            <a class="btn btn-accent btn-lg" href="${sessione.user ? '#area' : '#registrati'}">Area società</a>
+            <a class="btn btn-lg" href="${sessione.user ? '#area' : '#accedi'}">Area società <span aria-hidden="true">→</span></a>
             <a class="btn btn-ghost-light btn-lg" href="#tappe">Vedi le tappe</a>
           </div>
+          <p style="margin:26px 0 0"><span class="hero-season">Stagione ${esc(STAGIONE)}</span></p>
         </div>
         <div class="hero-next" id="prossima">${caricamento()}</div>
-      </div>
-      <div class="hero-net" aria-hidden="true"></div>
+      </div></div>
     </section>
 
     <section class="wrap section">
@@ -72,17 +72,20 @@ export async function home(app, _id, annullato) {
         <a class="btn btn-ghost" href="#regolamento">Leggi il regolamento</a>
       </div>
       <div class="card">
-        <h3>Promosso da</h3>
-        <p>${esc(SOCIETA_PROMOTRICE)} insieme alle società del territorio che ospitano le tappe.</p>
+        <span class="eyebrow-dark">Le società del circuito</span>
+        <ul class="plain-list" id="lista-societa"><li class="muted">Caricamento…</li></ul>
         <p class="muted">Per informazioni: <span class="selectable">${esc(EMAIL_CONTATTO)}</span></p>
       </div>
     </section>`;
 
-  const [tappe, categorie] = await Promise.all([caricaTappe(), elencoCategorie()]);
+  const [tappe, categorie, societa] = await Promise.all([caricaTappe(), elencoCategorie(), elencoSocieta()]);
   if (annullato()) return;
   const oggi = oggiISO();
   const future = tappe.filter(t => t.data >= oggi);
   const prossima = future[0];
+  $('#lista-societa').innerHTML = societa.length
+    ? societa.map(s => `<li><span>${esc(s.nome)}</span><small>${esc(s.citta || '')}</small></li>`).join('')
+    : '<li class="muted">Elenco in aggiornamento</li>';
   $('#prossima').innerHTML = prossima ? (() => {
     const d = dataParti(prossima.data);
     return `
@@ -91,7 +94,7 @@ export async function home(app, _id, annullato) {
       <h2>${esc(prossima.titolo)}</h2>
       <p>${esc(prossima.luogo || '')}</p>
       ${statoChip(prossima)}
-      <a class="btn btn-light" href="#tappa-${prossima.id}">Dettagli e iscrizioni</a>`;
+      <a class="btn btn-light" href="#tappa-${prossima.id}">Dettagli della tappa</a>`;
   })() : `<p class="eyebrow">Prossima tappa</p><h2>Date in arrivo</h2><p>Il calendario della stagione sarà pubblicato a breve.</p>`;
 
   const daMostrare = future.length ? future.slice(0, 4) : tappe.slice(-4);
@@ -130,7 +133,7 @@ export async function tappa(app, id, annullato) {
 
   app.innerHTML = `
     <section class="tappa-hero">
-      <div class="wrap tappa-hero-inner">
+      <div class="wrap"><div class="tappa-hero-inner">
         <div>
           <a href="#tappe" class="back">← Tutte le tappe</a>
           <div class="tappa-top">${statoChip(t)}</div>
@@ -147,12 +150,12 @@ export async function tappa(app, id, annullato) {
           ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
           ${testoChiusura(t) ? `<p class="chiusura">${esc(testoChiusura(t))}${aperte ? ' Le iscrizioni le fanno i responsabili delle società.' : ''}</p>` : ''}
           <div class="hero-cta">
-            ${aperte ? `<a class="btn btn-accent btn-lg" href="${sessione.user ? '#area' : '#accedi'}">Area società: iscrivi i giocatori</a>` : ''}
-            ${isPdf ? `<a class="btn btn-ghost-light" href="${esc(t.locandina_url)}" target="_blank" rel="noopener">Apri la locandina (PDF)</a>` : ''}
+            ${aperte ? `<a class="btn btn-lg" href="${sessione.user ? '#area' : '#accedi'}">Area società: iscrivi i giocatori</a>` : ''}
+            ${isPdf ? `<a class="btn btn-ghost" href="${esc(t.locandina_url)}" target="_blank" rel="noopener">Apri la locandina (PDF)</a>` : ''}
           </div>
         </div>
         ${t.locandina_url && !isPdf ? `<a class="locandina" href="${esc(t.locandina_url)}" target="_blank" rel="noopener"><img src="${esc(t.locandina_url)}" alt="Locandina ${esc(t.titolo)}"></a>` : ''}
-      </div>
+      </div></div>
     </section>
     <div class="wrap section">
       <div class="tabs" role="tablist">

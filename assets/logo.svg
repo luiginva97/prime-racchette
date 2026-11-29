@@ -1,8 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#16407a"/>
-  <g transform="rotate(-35 30 34)">
-    <ellipse cx="30" cy="26" rx="14" ry="15" fill="#e2362f"/>
-    <rect x="26.5" y="39" width="7" height="16" rx="3" fill="#f3e2c4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Prime Racchette">
+  <circle cx="60" cy="60" r="58" fill="#17191c"/>
+  <circle cx="60" cy="60" r="51" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="2"/>
+  <!-- linea centrale del tavolo -->
+  <path d="M60 9 V111" stroke="#ffffff" stroke-opacity=".12" stroke-width="2"/>
+  <!-- racchetta -->
+  <g transform="rotate(-38 56 64)">
+    <rect x="49.5" y="72" width="13" height="30" rx="5.5" fill="#e8dcc4"/>
+    <rect x="49.5" y="72" width="13" height="7" rx="2" fill="#c9b892"/>
+    <ellipse cx="56" cy="50" rx="23" ry="25" fill="#2bb3a3"/>
+    <ellipse cx="56" cy="50" rx="23" ry="25" fill="none" stroke="#17191c" stroke-opacity=".25" stroke-width="2"/>
   </g>
-  <circle cx="46" cy="18" r="6" fill="#ff8a1f"/>
+  <!-- pallina con scia: il primo colpo -->
+  <path d="M74 40 Q82 30 90 31" stroke="#ffffff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <circle cx="91" cy="31" r="8.5" fill="#ffffff"/>
 </svg>
