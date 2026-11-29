@@ -45,8 +45,13 @@ export async function home(app, _id, annullato) {
     <section class="hero">
       <div class="wrap"><div class="hero-inner">
         <div class="hero-text">
-          <span class="eyebrow">Circuito giovanile di tennistavolo</span>
-          <h1>${esc(NOME_CIRCUITO)}</h1>
+          <div class="hero-brand">
+            <img class="hero-logo" src="assets/logo.png" alt="Logo Prime Racchette Grand Prix" width="168" height="168">
+            <div>
+              <span class="eyebrow">Circuito giovanile di tennistavolo</span>
+              <h1>${esc(NOME_CIRCUITO)}</h1>
+            </div>
+          </div>
           <p class="lead">Tornei di tennistavolo per ragazze e ragazzi che stanno iniziando: la prima esperienza di gara, contro avversari del proprio livello, in un ambiente sereno.</p>
           <div class="hero-cta">
             <a class="btn btn-lg" href="${sessione.user ? '#area' : '#registrati'}">Iscrivi tuo figlio <span aria-hidden="true">→</span></a>
