@@ -1,5 +1,5 @@
 // Gironi e tabellone di una categoria in una tappa: vista pubblica e gestione organizzatori.
-import { sb, q, impostazioni, elencoCategorie } from '../db.js';
+import { sb, q, impostazioni, elencoCategorie, elencoSocieta } from '../db.js';
 import { esc, $, $$, toast, modale, conferma, caricamento, vuoto, messaggioErrore } from '../ui.js';
 import * as T from '../torneo.js';
 
@@ -37,10 +37,7 @@ export async function renderGara(el, tappa, catId, opz = {}) {
           <span class="step" id="step-ris">4. Risultati e punti</span>
         </div>
         <div class="admin-actions">
-          <label class="inline-field" for="dim-girone">Giocatori per girone
-            <select id="dim-girone" class="select-sm"><option>3</option><option selected>4</option><option>5</option><option>6</option></select>
-          </label>
-          <button class="btn btn-ghost btn-sm" id="gen-gironi">${gironi.length ? 'Rifai i gironi' : 'Genera gironi'} (${presenti.length} presenti)</button>
+          <button class="btn btn-ghost btn-sm" id="gen-gironi">${gironi.length ? 'Modifica o rifai i gironi' : 'Componi i gironi'} (${presenti.length} presenti)</button>
           <button class="btn btn-primary btn-sm" id="gen-tab" ${gironiFiniti && gironi.length > 0 ? '' : 'disabled'} title="${gironiFiniti ? '' : 'Completa prima tutte le partite dei gironi'}">${pTab.length ? 'Rifai il tabellone' : 'Genera tabellone'}</button>
           <button class="btn btn-ghost btn-sm" id="stampa-fogli" ${gironi.length ? '' : 'disabled'} title="Un foglio per girone, da lasciare sul tavolo">Stampa fogli gironi</button>
           <button class="btn btn-accent btn-sm" id="calc-ris" ${(pTab.length ? finale?.vincitore : gironiFiniti) ? '' : 'disabled'}>Calcola risultati e punti</button>
@@ -50,7 +47,7 @@ export async function renderGara(el, tappa, catId, opz = {}) {
 
   if (!gironi.length) {
     el.innerHTML = barra + vuoto(admin ? 'Gironi non ancora creati' : 'Gironi non ancora pubblicati',
-      admin ? `Ci sono ${presenti.length} giocatori iscritti e presenti in questa categoria. Segna gli assenti nella scheda Iscrizioni, poi genera i gironi.` : 'Torna a controllare il giorno della gara.');
+      admin ? `Ci sono ${presenti.length} giocatori iscritti e presenti in questa categoria. Segna gli assenti nella scheda Iscrizioni, poi componi i gironi.` : 'Torna a controllare il giorno della gara.');
     if (admin) collegaAdmin();
     return;
   }
@@ -66,7 +63,7 @@ export async function renderGara(el, tappa, catId, opz = {}) {
             <thead><tr><th class="num">#</th><th>Giocatore</th><th class="num" title="Vittorie">V</th><th class="num" title="Set vinti-persi">Set</th><th class="num" title="Punti fatti-subiti">Pt</th></tr></thead>
             <tbody>${classifiche[gi].map(r => `
               <tr class="${r.posizione <= tappa.qualificati_per_girone && pTab.length ? 'qualified' : ''}">
-                <td class="num">${r.giocate ? r.posizione : '–'}</td><td>${N(r.id)}</td>
+                <td class="num">${r.giocate ? r.posizione : '–'}</td><td>${N(r.id)}${g.gironi_giocatori.find(x => x.giocatore_id === r.id)?.posizione === 1 ? ' <span class="ts" title="Testa di serie">★</span>' : ''}</td>
                 <td class="num">${r.vinte}</td><td class="num">${r.setV}-${r.setP}</td><td class="num">${r.puntiV}-${r.puntiP}</td>
               </tr>`).join('')}</tbody>
           </table>
@@ -94,12 +91,11 @@ export async function renderGara(el, tappa, catId, opz = {}) {
   function collegaAdmin() {
     $('#stampa-fogli', el)?.addEventListener('click', () => stampaFogli(tappa, catId, gironi, pGironi, nomi));
     $('#gen-gironi', el)?.addEventListener('click', async () => {
-      if (presenti.length < 2) { toast('Servono almeno 2 giocatori presenti.', 'error'); return; }
-      if (gironi.length && !await conferma('Rifare i gironi?', 'Gironi, partite, tabellone e risultati di questa categoria verranno cancellati e ricreati da zero.', 'Rifai i gironi', true)) return;
+      if (presenti.length < 2 && !gironi.length) { toast('Servono almeno 2 giocatori presenti.', 'error'); return; }
+      const giocati = pGironi.some(p => p.vincitore);
+      if (giocati && !await conferma('Ci sono già risultati nei gironi', 'Se cambi i gironi, partite, tabellone e risultati di questa categoria verranno cancellati e ricreati.', 'Continua', true)) return;
       try {
-        await generaGironi(tappa, catId, presenti.map(i => i.giocatore_id), Number($('#dim-girone', el).value));
-        toast('Gironi creati.');
-        renderGara(el, tappa, catId, opz);
+        await editorGironi(tappa, catId, presenti.map(i => i.giocatore_id), gironi, () => renderGara(el, tappa, catId, opz));
       } catch (e) { toast(messaggioErrore(e), 'error'); }
     });
     $('#gen-tab', el)?.addEventListener('click', async () => {
@@ -185,9 +181,101 @@ async function cancellaCategoria(tappaId, catId, soloTabellone = false) {
   }
 }
 
-async function generaGironi(tappa, catId, ids, dim) {
-  const pub = await q(sb.from('giocatori_pub').select('id, societa_id').in('id', ids));
-  const gruppi = T.creaGironi(pub, dim);
+/** Teste di serie dalla classifica Grand Prix: chi ha più punti nelle prove già giocate (esclusa questa). */
+async function semiGrandPrix(tappaId, ids) {
+  if (!ids.length) return {};
+  const ris = await q(sb.from('risultati').select('giocatore_id, punti, tappa_id').in('giocatore_id', ids).neq('tappa_id', tappaId));
+  const tot = {};
+  for (const r of ris) tot[r.giocatore_id] = (tot[r.giocatore_id] || 0) + (r.punti || 0);
+  return tot;
+}
+
+/**
+ * Composizione dei gironi: proposta automatica (teste di serie dal Grand Prix, compagni di società separati)
+ * che l'organizzatore può modificare a mano prima di confermare.
+ */
+async function editorGironi(tappa, catId, idsPresenti, gironiEsistenti, fatto) {
+  const idsEsist = gironiEsistenti.flatMap(g => g.gironi_giocatori.map(x => x.giocatore_id));
+  const ids = [...new Set([...idsPresenti, ...idsEsist])];
+  const [nomi, societa, punti] = await Promise.all([caricaNomi(ids, true), elencoSocieta(), semiGrandPrix(tappa.id, ids)]);
+  const socNome = Object.fromEntries(societa.map(x => [x.id, x.nome_breve || x.nome]));
+  const conPunti = ids.filter(id => punti[id] > 0).sort((a, b) => punti[b] - punti[a]);
+  const giocatori = ids.map(id => ({ id, societa_id: nomi[id]?.societa_id ?? null, seed: punti[id] > 0 ? conPunti.indexOf(id) + 1 : null }));
+  const perId = Object.fromEntries(giocatori.map(x => [x.id, x]));
+
+  let dim = 4;
+  let gruppi;
+  if (gironiEsistenti.length) {
+    gruppi = gironiEsistenti.map(g => g.gironi_giocatori.slice().sort((a, b) => (a.posizione || 0) - (b.posizione || 0)).map(x => perId[x.giocatore_id]).filter(Boolean));
+    // presenti non ancora in nessun girone: nel girone più piccolo
+    for (const id of idsPresenti) if (!idsEsist.includes(id)) gruppi.reduce((m, g) => (g.length < m.length ? g : m), gruppi[0]).push(perId[id]);
+  } else {
+    gruppi = T.creaGironi(giocatori.filter(x => idsPresenti.includes(x.id)), dim);
+  }
+
+  const riga = (x, gi, k) => {
+    const comp = gruppi[gi].filter(y => y !== x && y.societa_id != null && y.societa_id === x.societa_id).length;
+    return `<li class="ge-row ${comp ? 'conflitto' : ''}">
+      <span class="ge-ts" title="${k === 0 ? 'Testa di serie del girone' : ''}">${k === 0 ? '★' : ''}</span>
+      <span class="ge-nome">${esc(nomi[x.id]?.nome || '?')}<small>${esc(socNome[x.societa_id] || '')}${punti[x.id] ? ` · ${punti[x.id]} pt GP` : ''}</small></span>
+      ${k ? `<button type="button" class="icon-btn ge-btn" data-ts="${gi}:${k}" title="Rendi testa di serie" aria-label="Rendi testa di serie">☆</button>` : ''}
+      <select class="select-sm ge-sel" data-sposta="${gi}:${k}" aria-label="Sposta ${esc(nomi[x.id]?.nome || '')} in un altro girone">
+        ${gruppi.map((_, j) => `<option value="${j}" ${j === gi ? 'selected' : ''}>Girone ${LETTERE[j]}</option>`).join('')}
+        <option value="nuovo">Nuovo girone</option>
+      </select>
+    </li>`;
+  };
+  const html = () => {
+    const nConf = T.compagniNelloStessoGirone(gruppi);
+    const piccoli = gruppi.filter(g => g.length > 0 && g.length < 3).length;
+    return `
+      <div class="ge-tools">
+        <label class="inline-field" for="ge-dim">Giocatori per girone
+          <select id="ge-dim" class="select-sm">${[3, 4, 5, 6].map(n => `<option ${n === dim ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        </label>
+        <button type="button" class="btn btn-ghost btn-sm" id="ge-rifai">Nuova proposta automatica</button>
+      </div>
+      <p class="hint">★ = testa di serie: ${conPunti.length ? 'le prime sono scelte in base ai punti del Grand Prix' : 'nessuno ha ancora punti nel Grand Prix, quindi sono a sorte'}. Puoi cambiarle con ☆ e spostare i ragazzi con il menu accanto al nome.</p>
+      <p class="ge-stato ${nConf ? 'warn' : 'ok'}">${nConf ? `${nConf} ${nConf === 1 ? 'coppia' : 'coppie'} di compagni di società nello stesso girone (evidenziati)` : 'Nessun compagno di società nello stesso girone'}${piccoli ? ` · ${piccoli} ${piccoli === 1 ? 'girone ha' : 'gironi hanno'} meno di 3 giocatori` : ''}</p>
+      <div class="ge-grid">${gruppi.map((g, gi) => `
+        <section class="ge-gir"><h4>Girone ${LETTERE[gi]} <span class="muted">${g.length}</span></h4>
+          <ul>${g.map((x, k) => riga(x, gi, k)).join('') || '<li class="muted">Vuoto: verrà eliminato</li>'}</ul></section>`).join('')}
+      </div>
+      <div class="row-end"><button type="button" class="btn btn-primary" id="ge-ok">Conferma gironi e crea le partite</button></div>`;
+  };
+
+  modale('Composizione dei gironi', '<div id="ge"></div>', (wrap, chiudi) => {
+    wrap.querySelector('.modal').classList.add('modal-wide');
+    const box = wrap.querySelector('#ge');
+    const disegna = () => { box.innerHTML = html(); collega(); };
+    const collega = () => {
+      box.querySelector('#ge-dim').addEventListener('change', e => { dim = Number(e.target.value); gruppi = T.creaGironi(giocatori.filter(x => gruppi.flat().includes(x)), dim); disegna(); });
+      box.querySelector('#ge-rifai').addEventListener('click', () => { gruppi = T.creaGironi(gruppi.flat(), dim); disegna(); });
+      box.querySelectorAll('[data-ts]').forEach(b => b.addEventListener('click', () => {
+        const [gi, k] = b.dataset.ts.split(':').map(Number);
+        const [x] = gruppi[gi].splice(k, 1); gruppi[gi].unshift(x); disegna();
+      }));
+      box.querySelectorAll('[data-sposta]').forEach(s => s.addEventListener('change', () => {
+        const [gi, k] = s.dataset.sposta.split(':').map(Number);
+        const [x] = gruppi[gi].splice(k, 1);
+        if (s.value === 'nuovo') gruppi.push([x]); else gruppi[Number(s.value)].push(x);
+        disegna();
+      }));
+      box.querySelector('#ge-ok').addEventListener('click', async e => {
+        const finali = gruppi.filter(g => g.length);
+        if (finali.some(g => g.length < 2)) { toast('Ogni girone deve avere almeno 2 giocatori.', 'error'); return; }
+        e.currentTarget.disabled = true;
+        try {
+          await salvaGironi(tappa, catId, finali);
+          chiudi(); toast('Gironi confermati: partite create.'); fatto();
+        } catch (err) { e.currentTarget.disabled = false; toast(messaggioErrore(err), 'error'); }
+      });
+    };
+    disegna();
+  });
+}
+
+async function salvaGironi(tappa, catId, gruppi) {
   await cancellaCategoria(tappa.id, catId);
   const gironi = await q(sb.from('gironi').insert(gruppi.map((_, i) => ({ tappa_id: tappa.id, categoria_id: catId, nome: LETTERE[i] || String(i + 1) }))).select('id, nome').order('id'));
   const membri = [], partite = [];
@@ -323,7 +411,7 @@ async function stampaFogli(tappa, catId, gironi, pGironi, nomi) {
   const w = window.open('', '_blank');
   if (!w) { toast('Il browser ha bloccato la finestra: consenti i popup per questo sito.', 'error'); return; }
   const cat = (await elencoCategorie()).find(c => c.id === catId);
-  const nset = (tappa.set_vincenti || 2) * 2 - 1;
+  const nset = (tappa.set_vincenti || 3) * 2 - 1;
   const nm = id => esc(nomi[id]?.nome || '');
   const fogli = gironi.map(g => {
     const ids = g.gironi_giocatori.slice().sort((a, b) => (a.posizione || 0) - (b.posizione || 0)).map(x => x.giocatore_id);
@@ -335,7 +423,7 @@ async function stampaFogli(tappa, catId, gironi, pGironi, nomi) {
       <h2>Classifica</h2>
       <table class="griglia"><thead><tr><th></th>${ids.map((_, i) => `<th>${i + 1}</th>`).join('')}<th>Vinte</th><th>Set</th><th>Pos.</th></tr></thead>
         <tbody>${ids.map((id, r) => `<tr><th>${r + 1}. ${nm(id)}</th>${ids.map((_, c) => `<td class="${r === c ? 'x' : ''}"></td>`).join('')}<td></td><td></td><td></td></tr>`).join('')}</tbody></table>
-      <p class="note">Set a 11 punti, 2 di scarto. Al meglio dei ${nset} set. Riportare i punteggi sul sito appena finita la partita.</p>
+      <p class="note">Set agli 11 punti, sul 10 pari si va ai vantaggi (2 punti di scarto). Al meglio dei ${nset} set. Riportare i punteggi sul sito appena finita la partita.</p>
     </section>`;
   }).join('');
   w.document.write(`<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Fogli gironi · ${esc(cat?.nome || '')}</title>

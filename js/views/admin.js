@@ -143,7 +143,7 @@ async function formTappa(t, categorie, copia = false) {
       <h4 class="form-sec">Gara</h4>
       <div class="grid-2">
         <div class="field"><label for="t-set">Partite</label>
-          <select id="t-set"><option value="2" ${t?.set_vincenti !== 3 ? 'selected' : ''}>Al meglio dei 3 set</option><option value="3" ${t?.set_vincenti === 3 ? 'selected' : ''}>Al meglio dei 5 set</option></select></div>
+          <select id="t-set"><option value="3" ${t?.set_vincenti !== 2 ? 'selected' : ''}>Al meglio dei 5 set (3 su 5)</option><option value="2" ${t?.set_vincenti === 2 ? 'selected' : ''}>Al meglio dei 3 set</option></select></div>
         <div class="field"><label for="t-qual">Qualificati per girone</label>
           <select id="t-qual">${[1, 2, 3].map(x => `<option ${(t?.qualificati_per_girone || 2) === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
       </div>
@@ -342,7 +342,7 @@ async function sezGara(el) {
         ${tappa.stato !== 'conclusa' ? '<button class="btn btn-ghost btn-sm" id="chiudi-tappa">Segna tappa come conclusa</button>' : '<span class="chip chip-muted">Tappa conclusa</span>'}
       </div>
     </div>
-    <p class="hint">Flusso: segna le presenze in Iscrizioni → genera i gironi → tocca una partita per inserire il punteggio → genera il tabellone → calcola risultati e punti. Il pubblico vede tutto in diretta dalla pagina della tappa.</p>
+    <p class="hint">Flusso: segna le presenze in Iscrizioni → componi i gironi (teste di serie e spostamenti a mano) → tocca una partita per inserire il punteggio → genera il tabellone → calcola risultati e punti. Il pubblico vede tutto in diretta dalla pagina della tappa.</p>
     <div id="gara-admin"></div>`;
   $('#sel-tappa').addEventListener('change', e => { stato.tappaId = Number(e.target.value); mostra(); });
   const disegna = () => renderGara($('#gara-admin'), tappa, Number($('#sel-cat').value), { admin: true });

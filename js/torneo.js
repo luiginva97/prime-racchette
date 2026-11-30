@@ -36,29 +36,65 @@ export function numeroGironi(n, dim = 4) {
 }
 
 /**
- * Distribuisce i giocatori nei gironi separando il più possibile i compagni di società.
- * giocatori: [{id, societa_id}]
+ * Compone i gironi con teste di serie e compagni di società separati.
+ * giocatori: [{id, societa_id, seed}] — seed: 1 = più forte, null = senza classifica.
+ * Le teste di serie vanno una per girone (1 nel girone A, 2 nel B…); gli altri a fasce
+ * (una persona per girone per fascia, a serpentina), scegliendo il girone con meno compagni di società.
+ * Ritorna i gironi come array di giocatori: il primo di ogni girone è la testa di serie.
  */
 export function creaGironi(giocatori, dim = 4, random = Math.random) {
   const g = numeroGironi(giocatori.length, dim);
   if (g === 0) return [];
-  // mescola, poi ordina per società più numerose prima
-  const mescolati = [...giocatori].map(x => [random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-  const conteggio = {};
-  for (const x of mescolati) conteggio[x.societa_id] = (conteggio[x.societa_id] || 0) + 1;
-  mescolati.sort((a, b) => conteggio[b.societa_id] - conteggio[a.societa_id] || (a.societa_id > b.societa_id ? 1 : a.societa_id < b.societa_id ? -1 : 0));
+  const conSeed = giocatori.filter(x => x.seed != null).sort((a, b) => a.seed - b.seed);
+  const senza = giocatori.filter(x => x.seed == null).map(x => [random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const ordine = [...conSeed, ...senza];
   const gironi = Array.from({ length: g }, () => []);
-  for (const x of mescolati) {
-    const minSize = Math.min(...gironi.map(gr => gr.length));
-    let best = -1, bestSame = Infinity;
-    for (let i = 0; i < g; i++) {
-      if (gironi[i].length !== minSize) continue;
-      const same = gironi[i].filter(y => y.societa_id === x.societa_id).length;
-      if (same < bestSame) { best = i; bestSame = same; }
+  const fascia = new Map();
+  const compagni = (gr, x) => gr.filter(y => y !== x && y.societa_id != null && y.societa_id === x.societa_id).length;
+
+  for (let f = 0; f * g < ordine.length; f++) {
+    const pot = ordine.slice(f * g, f * g + g);
+    pot.forEach(x => fascia.set(x, f));
+    if (f === 0) { pot.forEach((x, i) => gironi[i].push(x)); continue; }
+    const serp = Array.from({ length: g }, (_, i) => (f % 2 ? g - 1 - i : i));
+    const liberi = new Set(serp);
+    // prima chi ha meno gironi "puliti" a disposizione
+    const daMettere = [...pot].sort((a, b) =>
+      serp.filter(i => compagni(gironi[i], a) === 0).length - serp.filter(i => compagni(gironi[i], b) === 0).length);
+    for (const x of daMettere) {
+      let best = null, bestC = Infinity;
+      for (const i of serp) {
+        if (!liberi.has(i)) continue;
+        const c = compagni(gironi[i], x);
+        if (c < bestC) { best = i; bestC = c; }
+      }
+      gironi[best].push(x); liberi.delete(best);
     }
-    gironi[best].push(x);
+  }
+  // rifinitura: scambi tra giocatori della stessa fascia (mai le teste di serie) se riducono i compagni nello stesso girone
+  const conflitti = () => gironi.reduce((t, gr) => t + gr.reduce((s, x) => s + compagni(gr, x), 0), 0);
+  let migliora = true, giri = 0;
+  while (migliora && giri++ < 20) {
+    migliora = false;
+    for (let i = 0; i < g; i++) for (let j = i + 1; j < g; j++) {
+      for (let a = 1; a < gironi[i].length; a++) for (let b = 1; b < gironi[j].length; b++) {
+        const x = gironi[i][a], y = gironi[j][b];
+        if (fascia.get(x) !== fascia.get(y) || x.societa_id === y.societa_id) continue;
+        const prima = conflitti();
+        gironi[i][a] = y; gironi[j][b] = x;
+        if (conflitti() < prima) migliora = true; else { gironi[i][a] = x; gironi[j][b] = y; }
+      }
+    }
   }
   return gironi;
+}
+
+/** Quanti compagni di società finiscono nello stesso girone (coppie). */
+export function compagniNelloStessoGirone(gironi) {
+  let n = 0;
+  for (const gr of gironi) for (let i = 0; i < gr.length; i++) for (let j = i + 1; j < gr.length; j++)
+    if (gr[i].societa_id != null && gr[i].societa_id === gr[j].societa_id) n++;
+  return n;
 }
 
 /** Calendario all'italiana (metodo del cerchio). Ritorna [{turno, a, b}]. */
@@ -124,29 +160,55 @@ export function ordineTabellone(size) {
 }
 
 /**
- * Crea il primo turno del tabellone.
- * qualificati: array di gironi, ciascuno con gli id già ordinati per posizione (es. [[A1,A2],[B1,B2]])
+ * Crea il primo turno del tabellone, grande quanto serve (4, 8, 16, 32…) con i bye.
+ * qualificati: un array per girone con gli id in ordine di classifica (es. [[A1,A2],[B1,B2]]).
+ * I primi dei gironi sono le teste di serie (A = 1, B = 2…) e vanno nelle posizioni classiche:
+ * la 1 in alto, la 2 in basso, la 3 e la 4 nelle altre metà, e così via; i bye toccano a loro.
+ * I secondi vanno nella metà opposta al primo del proprio girone e mai contro un compagno di girone al primo turno.
  * Ritorna { size, turni, primoTurno: [{g1, g2}] } con null per i bye.
  */
 export function creaTabellone(qualificati) {
-  // teste di serie: tutti i primi (A, B, C...), poi i secondi in ordine inverso, ecc.
-  const seeds = [];
-  const maxPos = Math.max(0, ...qualificati.map(g => g.length));
-  for (let p = 0; p < maxPos; p++) {
-    const ordine = qualificati.map((g, i) => i);
-    if (p % 2 === 1) ordine.reverse();
-    for (const i of ordine) if (qualificati[i][p] != null) seeds.push({ id: qualificati[i][p], girone: i });
-  }
-  const n = seeds.length;
+  const g = qualificati.length;
+  const tutti = qualificati.flat().filter(x => x != null);
+  const n = tutti.length;
   if (n < 2) return { size: n, turni: 0, primoTurno: [] };
   let size = 1;
   while (size < n) size *= 2;
-  const ordine = ordineTabellone(size);
-  const slots = ordine.map(s => seeds[s - 1] || null);
+  const ordine = ordineTabellone(size);           // seed per ogni posizione
+  const slotDi = {}; ordine.forEach((s, i) => (slotDi[s] = i));
+  const slots = Array(size).fill(null);            // {id, girone}
+  const slotPrimo = {};
+
+  // teste di serie: i primi dei gironi
+  let seed = 1;
+  qualificati.forEach((gr, i) => { if (gr[0] != null) { slots[slotDi[seed]] = { id: gr[0], girone: i }; slotPrimo[i] = slotDi[seed]; seed++; } });
+  const liberi = ordine.filter(s => s >= seed && s <= n).map(s => slotDi[s]);
+  const meta = size / 2, quarto = size / 4;
+
+  // poi secondi, terzi…: dall'ultimo girone al primo, così il secondo del girone A trova il posto più lontano dal suo primo
+  const maxPos = Math.max(0, ...qualificati.map(gr => gr.length));
+  for (let p = 1; p < maxPos; p++) {
+    for (let i = g - 1; i >= 0; i--) {
+      const id = qualificati[i][p];
+      if (id == null) continue;
+      const sp = slotPrimo[i];
+      let best = null, bestScore = -1;
+      for (const sl of liberi) {
+        if (slots[sl]) continue;
+        let score = 0;
+        if (sp != null && Math.floor(sl / meta) !== Math.floor(sp / meta)) score += 4;
+        else if (sp != null && quarto >= 1 && Math.floor(sl / quarto) !== Math.floor(sp / quarto)) score += 2;
+        const avv = slots[sl ^ 1];
+        if (!avv || avv.girone !== i) score += 1;
+        if (score > bestScore) { best = sl; bestScore = score; }
+      }
+      slots[best] = { id, girone: i };
+    }
+  }
   const coppie = [];
   for (let i = 0; i < size; i += 2) coppie.push([slots[i], slots[i + 1]]);
 
-  // evita che due giocatori dello stesso girone si incontrino al primo turno
+  // sicurezza: due giocatori dello stesso girone non si incontrano al primo turno
   const stesso = c => c[0] && c[1] && c[0].girone === c[1].girone;
   for (let i = 0; i < coppie.length; i++) {
     if (!stesso(coppie[i])) continue;

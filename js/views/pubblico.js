@@ -358,14 +358,15 @@ export async function regolamento(app) {
       <h2>Categorie</h2>
       <ul>${categorie.map(c => `<li><strong>${esc(c.nome)}</strong>${c.descrizione ? `: ${esc(c.descrizione)}` : ''}</li>`).join('')}</ul>
       <h2>Formula di gioco</h2>
-      <p>Prima fase a gironi all'italiana (3–4 giocatori, compagni di società separati quando possibile). Il primo e il secondo di ogni girone accedono al tabellone a eliminazione diretta.</p>
+      <p>Prima fase a gironi all'italiana da 3–4 giocatori. Ogni girone ha una <strong>testa di serie</strong> (★), scelta in base alla classifica del Grand Prix; gli altri ragazzi sono distribuiti in modo equilibrato, tenendo separati il più possibile i compagni della stessa società. L'organizzatore può correggere i gironi a mano.</p>
+      <p>Il primo e il secondo di ogni girone accedono al <strong>tabellone</strong> a eliminazione diretta, grande quanto serve (8, 16, 32…). I primi dei gironi sono teste di serie: la 1 in alto, la 2 in basso e così via, e i bye toccano a loro; il secondo di un girone va nella metà opposta al primo dello stesso girone.</p>
       <p>Classifica del girone: vittorie; in caso di parità tra due giocatori conta lo scontro diretto; poi il quoziente set e il quoziente punti.</p>
-      <p>Set a 11 punti con 2 punti di scarto. Partite al meglio dei 3 set (o dei 5, se indicato nella tappa).</p>
+      <p>Partite al <strong>meglio dei 5 set</strong> (vince chi ne vince 3). Set agli 11 punti: sul 10 pari si va ai vantaggi, fino a 2 punti di scarto.</p>
       <h2>Punti per il Grand Prix</h2>
       <p>In ogni prova prendono punti ${partecip ? 'tutti i partecipanti' : `i primi ${tab[tab.length - 1]?.fino || 8} classificati di ogni categoria`}. La classifica del Grand Prix è la somma dei punti di tutte le prove.</p>
       <table class="table compact narrow"><thead><tr><th>Piazzamento</th><th class="num">Punti</th></tr></thead><tbody>${fasce}
         ${partecip ? `<tr><td>Altri partecipanti</td><td class="num">${partecip}</td></tr>` : ''}</tbody></table>
-      <p>Chi non supera il girone si classifica a pari merito con chi ha chiuso il girone nella stessa posizione.</p>
+      <p>Chi esce nello stesso turno viene ordinato in base a chi l'ha eliminato (perdere contro chi arriva più avanti vale di più), poi alla posizione nel girone, alle vittorie, ai set e ai punti: così non ci sono pari merito.</p>
       ${imp.grand_prix ? `<h2>Premiazione del Grand Prix</h2><p>${esc(imp.grand_prix)} Per questo è consigliato partecipare al maggior numero possibile di prove.</p>` : ''}
       ${imp.premi_default ? `<h2>Premi di tappa</h2><p>${esc(imp.premi_default)}.</p>` : ''}
       <h2>Iscrizioni</h2>
