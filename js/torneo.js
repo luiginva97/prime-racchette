@@ -187,8 +187,16 @@ export function nomeTurno(turno, turniTotali) {
  * classificheGironi: [[{id, posizione}...], ...]
  * qualificatiPerGirone: quanti passano al tabellone
  */
-export function calcolaPiazzamenti(tabellone, classificheGironi, qualificatiPerGirone) {
+/**
+ * Piazzamenti finali di una categoria.
+ * Con spareggio=true nessuno resta a pari merito: chi esce nello stesso turno del tabellone
+ * viene ordinato per (1) piazzamento di chi lo ha eliminato (perdere col vincitore vale di più),
+ * (2) posizione nel girone, (3) % vittorie, (4) quoziente set, (5) quoziente punti del girone.
+ * Chi non supera il girone: per posizione nel girone, poi gli stessi criteri.
+ */
+export function calcolaPiazzamenti(tabellone, classificheGironi, qualificatiPerGirone, spareggio = true) {
   const piazz = {};
+  const eliminatoDa = {};
   const turniTot = Math.max(0, ...tabellone.map(p => p.turno));
   let entrati = 0;
   if (turniTot > 0) {
@@ -201,7 +209,7 @@ export function calcolaPiazzamenti(tabellone, classificheGironi, qualificatiPerG
     for (const p of tabellone) {
       if (p.turno === turniTot || !p.vincitore || p.bye) continue;
       const perdente = p.vincitore === p.g1 ? p.g2 : p.g1;
-      if (perdente) piazz[perdente] = 2 ** (turniTot - p.turno) + 1;
+      if (perdente) { piazz[perdente] = 2 ** (turniTot - p.turno) + 1; eliminatoDa[perdente] = p.vincitore; }
     }
     entrati = new Set(tabellone.filter(p => p.turno === 1).flatMap(p => [p.g1, p.g2]).filter(Boolean)).size;
   }
@@ -214,16 +222,50 @@ export function calcolaPiazzamenti(tabellone, classificheGironi, qualificatiPerG
     for (const r of gruppo) if (!(r.id in piazz)) piazz[r.id] = base;
     base += gruppo.length;
   }
+  if (!spareggio) return piazz;
+
+  const stat = {};
+  for (const c of classificheGironi) for (const r of c) stat[r.id] = r;
+  const quoz = (a, b) => (b === 0 ? (a > 0 ? Infinity : 0) : a / b);
+  const chiave = id => {
+    const r = stat[id] || {};
+    return [
+      eliminatoDa[id] != null ? (piazz[eliminatoDa[id]] ?? 999) : 999,
+      r.posizione ?? 99,
+      -(r.giocate ? r.vinte / r.giocate : 0),
+      -quoz(r.setV || 0, r.setP || 0),
+      -quoz(r.puntiV || 0, r.puntiP || 0),
+    ];
+  };
+  const confronta = (a, b) => { const ka = chiave(a), kb = chiave(b); for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i]; return 0; };
+  // dal piazzamento migliore al peggiore: chi ha eliminato qualcuno ha già il suo posto definitivo
+  const valori = [...new Set(Object.values(piazz))].sort((a, b) => a - b);
+  for (const v of valori) {
+    const gruppo = Object.keys(piazz).filter(id => piazz[id] === v);
+    if (gruppo.length < 2) continue;
+    gruppo.sort(confronta);
+    let pos = v, prec = null;
+    gruppo.forEach((id, i) => {
+      // a parità assoluta di tutti i criteri resta il pari merito
+      if (prec !== null && confronta(prec, id) === 0) piazz[id] = piazz[prec];
+      else piazz[id] = pos + i;
+      prec = id;
+    });
+  }
   return piazz;
 }
 
 /** Punti di circuito per piazzamento. Modificabile qui. */
 // Valori predefiniti: punti solo ai primi 8. Gli admin li cambiano in Organizzazione → Circuito.
 export const TABELLA_PUNTI = [
-  { fino: 1, punti: 30 },
-  { fino: 2, punti: 24 },
-  { fino: 4, punti: 18 },
-  { fino: 8, punti: 13 },
+  { fino: 1, punti: 20 },
+  { fino: 2, punti: 17 },
+  { fino: 3, punti: 15 },
+  { fino: 4, punti: 13 },
+  { fino: 5, punti: 11 },
+  { fino: 6, punti: 9 },
+  { fino: 7, punti: 7 },
+  { fino: 8, punti: 5 },
 ];
 export const PUNTI_PARTECIPAZIONE = 0;
 

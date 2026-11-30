@@ -28,6 +28,8 @@ export async function area(app, _id, annullato) {
 
   const tappeVisibili = tappe.filter(t => isAdmin() || iscrizioniAperte(t));
 
+  const gen = p.ruolo === 'genitore';
+  const lblAgg = gen ? '+ Aggiungi un figlio' : '+ Aggiungi giocatore';
   app.innerHTML = `
     <div class="wrap section">
       <div class="area-head">
@@ -35,21 +37,21 @@ export async function area(app, _id, annullato) {
           <p class="eyebrow-dark">${esc(RUOLI[p.ruolo] || '')}${p.societa_id ? ` · ${esc(nomeSoc(p.societa_id))}` : ''}</p>
           <h1>Ciao ${esc(p.nome || '')}</h1>
         </div>
-        <button class="btn btn-primary" id="nuovo-g">+ Aggiungi giocatore</button>
+        <button class="btn btn-primary" id="nuovo-g">${lblAgg}</button>
       </div>
       ${avvisi.join('')}
 
       <section class="block">
         <div class="section-head">
-          <h2>${isResponsabile() ? `Giocatori di ${esc(nomeSoc(p.societa_id))}` : isAdmin() ? 'Tutti i giocatori' : 'I tuoi giocatori'} <span class="count">${giocatori.length}</span></h2>
+          <h2>${isResponsabile() ? `Giocatori di ${esc(nomeSoc(p.societa_id))}` : isAdmin() ? 'Tutti i giocatori' : gen ? 'I tuoi ragazzi' : 'I tuoi giocatori'} <span class="count">${giocatori.length}</span></h2>
           ${giocatori.length > 8 ? '<input type="search" id="cerca-g" class="search" placeholder="Cerca per nome" aria-label="Cerca giocatore">' : ''}
         </div>
-        <div id="lista-g">${giocatori.length ? tabellaGiocatori(giocatori, nomeSoc, categorie) : vuoto('Ancora nessun giocatore', 'Inserisci i tuoi giocatori: lo fai una volta sola, poi li iscrivi a ogni tappa.', '<button class="btn btn-primary" data-nuovo>+ Aggiungi giocatore</button>')}</div>
+        <div id="lista-g">${giocatori.length ? tabellaGiocatori(giocatori, nomeSoc, categorie) : (gen ? vuoto('Inserisci i dati di tuo figlio', 'Nome, cognome, anno di nascita, società e situazione FITeT. Lo fai una volta sola, poi lo iscrivi alle tappe qui sotto.', `<button class="btn btn-primary" data-nuovo>${lblAgg}</button>`) : vuoto('Ancora nessun giocatore', 'Inserisci i tuoi giocatori: lo fai una volta sola, poi li iscrivi a ogni tappa.', `<button class="btn btn-primary" data-nuovo>${lblAgg}</button>`))}</div>
       </section>
 
       <section class="block">
         <h2>Iscrizioni alle tappe</h2>
-        <div id="lista-isc">${!tappeVisibili.length ? vuoto('Nessuna tappa con iscrizioni aperte', 'Quando si aprono le iscrizioni di una tappa, la trovi qui.') : !giocatori.length ? vuoto('Prima inserisci un giocatore', 'Poi potrai iscriverlo alle tappe aperte.') : tappeVisibili.map(t => cardIscrizioni(t, giocatori, iscrizioni, categorie, iscrive)).join('')}</div>
+        <div id="lista-isc">${!tappeVisibili.length ? vuoto('Nessuna tappa con iscrizioni aperte', 'Quando si aprono le iscrizioni di una tappa, la trovi qui.') : !giocatori.length ? vuoto(gen ? 'Prima inserisci i dati di tuo figlio' : 'Prima inserisci un giocatore', 'Poi potrai iscriverlo alle tappe aperte.') : tappeVisibili.map(t => cardIscrizioni(t, giocatori, iscrizioni, categorie, iscrive)).join('')}</div>
       </section>
     </div>`;
 

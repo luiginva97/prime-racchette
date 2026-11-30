@@ -1,5 +1,5 @@
 // Gironi e tabellone di una categoria in una tappa: vista pubblica e gestione organizzatori.
-import { sb, q, impostazioni } from '../db.js';
+import { sb, q, impostazioni, elencoCategorie } from '../db.js';
 import { esc, $, $$, toast, modale, conferma, caricamento, vuoto, messaggioErrore } from '../ui.js';
 import * as T from '../torneo.js';
 
@@ -42,6 +42,7 @@ export async function renderGara(el, tappa, catId, opz = {}) {
           </label>
           <button class="btn btn-ghost btn-sm" id="gen-gironi">${gironi.length ? 'Rifai i gironi' : 'Genera gironi'} (${presenti.length} presenti)</button>
           <button class="btn btn-primary btn-sm" id="gen-tab" ${gironiFiniti && gironi.length > 0 ? '' : 'disabled'} title="${gironiFiniti ? '' : 'Completa prima tutte le partite dei gironi'}">${pTab.length ? 'Rifai il tabellone' : 'Genera tabellone'}</button>
+          <button class="btn btn-ghost btn-sm" id="stampa-fogli" ${gironi.length ? '' : 'disabled'} title="Un foglio per girone, da lasciare sul tavolo">Stampa fogli gironi</button>
           <button class="btn btn-accent btn-sm" id="calc-ris" ${(pTab.length ? finale?.vincitore : gironiFiniti) ? '' : 'disabled'}>Calcola risultati e punti</button>
         </div>
       </div>`;
@@ -91,6 +92,7 @@ export async function renderGara(el, tappa, catId, opz = {}) {
   }
 
   function collegaAdmin() {
+    $('#stampa-fogli', el)?.addEventListener('click', () => stampaFogli(tappa, catId, gironi, pGironi, nomi));
     $('#gen-gironi', el)?.addEventListener('click', async () => {
       if (presenti.length < 2) { toast('Servono almeno 2 giocatori presenti.', 'error'); return; }
       if (gironi.length && !await conferma('Rifare i gironi?', 'Gironi, partite, tabellone e risultati di questa categoria verranno cancellati e ricreati da zero.', 'Rifai i gironi', true)) return;
@@ -313,4 +315,41 @@ async function propaga(p, vincitore, tutte) {
     toast('Il turno successivo è stato azzerato perché il vincitore è cambiato.', 'warn');
     await propaga(next, null, tutte);
   }
+}
+
+
+/** Fogli da tavolo: per ogni girone l'elenco delle partite con le caselle dei set e la griglia della classifica. */
+async function stampaFogli(tappa, catId, gironi, pGironi, nomi) {
+  const w = window.open('', '_blank');
+  if (!w) { toast('Il browser ha bloccato la finestra: consenti i popup per questo sito.', 'error'); return; }
+  const cat = (await elencoCategorie()).find(c => c.id === catId);
+  const nset = (tappa.set_vincenti || 2) * 2 - 1;
+  const nm = id => esc(nomi[id]?.nome || '');
+  const fogli = gironi.map(g => {
+    const ids = g.gironi_giocatori.slice().sort((a, b) => (a.posizione || 0) - (b.posizione || 0)).map(x => x.giocatore_id);
+    const partite = pGironi.filter(p => p.girone_id === g.id).sort((a, b) => a.turno - b.turno || a.ordine - b.ordine);
+    return `<section class="foglio">
+      <header><div><small>${esc(tappa.titolo)} · ${esc(cat?.nome || '')}</small><h1>Girone ${esc(g.nome)}</h1></div>${g.tavolo ? `<div class="tav">Tavolo ${esc(g.tavolo)}</div>` : ''}</header>
+      <table class="partite"><thead><tr><th>#</th><th>Giocatore</th>${Array.from({ length: nset }, (_, i) => `<th class="set">${i + 1}° set</th>`).join('')}<th>Giocatore</th><th class="vinc">Vince</th></tr></thead>
+        <tbody>${partite.map((p, i) => `<tr><td>${i + 1}</td><td>${nm(p.g1)}</td>${Array.from({ length: nset }, (_, k) => `<td class="set">${p.sets?.[k] ? `${p.sets[k][0]}–${p.sets[k][1]}` : '&nbsp;–&nbsp;'}</td>`).join('')}<td>${nm(p.g2)}</td><td class="vinc">${p.vincitore ? nm(p.vincitore) : ''}</td></tr>`).join('')}</tbody></table>
+      <h2>Classifica</h2>
+      <table class="griglia"><thead><tr><th></th>${ids.map((_, i) => `<th>${i + 1}</th>`).join('')}<th>Vinte</th><th>Set</th><th>Pos.</th></tr></thead>
+        <tbody>${ids.map((id, r) => `<tr><th>${r + 1}. ${nm(id)}</th>${ids.map((_, c) => `<td class="${r === c ? 'x' : ''}"></td>`).join('')}<td></td><td></td><td></td></tr>`).join('')}</tbody></table>
+      <p class="note">Set a 11 punti, 2 di scarto. Al meglio dei ${nset} set. Riportare i punteggi sul sito appena finita la partita.</p>
+    </section>`;
+  }).join('');
+  w.document.write(`<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Fogli gironi · ${esc(cat?.nome || '')}</title>
+    <style>
+      @page { size: A4 portrait; margin: 12mm; }
+      body { font: 12pt/1.35 Inter, system-ui, sans-serif; color: #111; margin: 0; }
+      .foglio { page-break-after: always; padding: 4mm 0; }
+      header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #10243f; padding-bottom: 6px; margin-bottom: 12px; }
+      header small { color: #555; } h1 { margin: 2px 0 0; font-size: 22pt; } h2 { font-size: 13pt; margin: 18px 0 6px; }
+      .tav { font-size: 16pt; font-weight: 800; border: 2px solid #10243f; border-radius: 8px; padding: 4px 12px; }
+      table { width: 100%; border-collapse: collapse; } th, td { border: 1px solid #999; padding: 7px 6px; text-align: left; }
+      th { background: #eef1f5; font-size: 10pt; } td.set, th.set { width: 15mm; text-align: center; } td.vinc, th.vinc { width: 34mm; }
+      .griglia td { width: 14mm; height: 11mm; } .griglia td.x { background: #444; } .griglia th:first-child { width: 55mm; }
+      .note { font-size: 9.5pt; color: #444; margin-top: 10px; }
+    </style></head><body>${fogli}<script>window.onload = () => setTimeout(() => window.print(), 300);<\/script></body></html>`);
+  w.document.close();
 }

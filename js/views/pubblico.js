@@ -201,6 +201,10 @@ export async function tappa(app, id, annullato) {
             ${isPdf ? `<a class="btn btn-ghost" href="${esc(t.locandina_url)}" target="_blank" rel="noopener">Apri la locandina (PDF)</a>` : ''}
             ${!t.locandina_url ? `<a class="btn btn-ghost" href="#locandina-${t.id}">Locandina da stampare o condividere</a>` : ''}
           </div>
+          <div class="mini-azioni">
+            ${t.stato !== 'conclusa' ? '<button class="link-btn" id="ics">📅 Aggiungi al calendario</button>' : ''}
+            <button class="link-btn" id="condividi">↗ Condividi</button>
+          </div>
         </div>
         ${t.locandina_url && !isPdf ? `<a class="locandina" href="${esc(t.locandina_url)}" target="_blank" rel="noopener"><img src="${esc(t.locandina_url)}" alt="Locandina ${esc(t.titolo)}"></a>` : ''}
       </div></div>
@@ -222,7 +226,34 @@ export async function tappa(app, id, annullato) {
     if (nome === 'risultati') await tabRisultati(body, t, cats);
   };
   $$('.tab').forEach(b => b.addEventListener('click', () => mostra(b.dataset.tab)));
-  mostra(haGara ? 'gara' : 'iscritti');
+  mostra(t.stato === 'conclusa' ? 'risultati' : haGara ? 'gara' : 'iscritti');
+
+  $('#ics')?.addEventListener('click', () => scaricaIcs(t, cats));
+  $('#condividi').addEventListener('click', async () => {
+    const url = location.href;
+    const testo = `${NOME_CIRCUITO} · ${t.titolo} · ${dataLunga(t.data)}${t.luogo ? ` · ${t.luogo}` : ''}`;
+    if (navigator.share) { try { await navigator.share({ title: t.titolo, text: testo, url }); } catch { /* annullato */ } return; }
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${testo}\n${url}`)}`, '_blank', 'noopener');
+  });
+}
+
+/** File .ics per aggiungere la tappa al calendario del telefono. */
+function scaricaIcs(t, cats) {
+  const d = t.data.replace(/-/g, '');
+  const ora = (t.ora_inizio || cats.find(c => c.ora)?.ora || '').replace(':', '');
+  const inizio = ora ? `DTSTART;TZID=Europe/Rome:${d}T${ora}00` : `DTSTART;VALUE=DATE:${d}`;
+  const ultima = cats.map(c => c.ora).filter(Boolean).sort().pop();
+  const fine = ora ? `DTEND;TZID=Europe/Rome:${d}T${String(Math.min(23, Number((ultima || t.ora_inizio).slice(0, 2)) + 3)).padStart(2, '0')}0000` : '';
+  const piega = x => String(x || '').replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
+  const desc = [cats.map(c => `${c.ora || ''} ${c.nome}`.trim()).join(' · '), t.ora_inizio ? `Apertura palestra ${t.ora_inizio}` : '', location.href].filter(Boolean).join('\n');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Prime Racchette//IT', 'BEGIN:VEVENT', `UID:tappa-${t.id}@prime-racchette`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, inizio, fine, `SUMMARY:${piega(`${NOME_CIRCUITO} – ${t.titolo}`)}`,
+    `LOCATION:${piega([t.luogo, t.indirizzo].filter(Boolean).join(', '))}`, `DESCRIPTION:${piega(desc)}`, 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  a.download = `prime-racchette-${t.data}.ics`;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 
 async function tabIscritti(body, iscrizioni, cats) {
