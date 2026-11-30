@@ -1,6 +1,6 @@
 // Accesso e registrazione: stessa impostazione del gestionale (pannello a due colonne).
-import { sb, sessione, elencoSocieta, impostazioni } from '../db.js';
-import { esc, $, toast, messaggioErrore, stripLoghi } from '../ui.js';
+import { sb, sessione, caricaSessione, elencoSocieta, impostazioni } from '../db.js';
+import { esc, $, toast, messaggioErrore, stripLoghi, organizzatrici } from '../ui.js';
 import { STAGIONE } from '../config.js';
 
 const urlRitorno = () => location.origin + location.pathname;
@@ -132,8 +132,10 @@ export async function registrati(app) {
   const [societa, imp] = await Promise.all([elencoSocieta(), impostazioni(), caricaLoghi()]);
   const solo = imp.solo_societa;
   const R = '<span class="req" aria-hidden="true">*</span>';
-  const RESP = `<label class="choice"><input type="radio" name="ruolo" value="responsabile" ${solo ? 'checked' : ''}><span><strong>Responsabile o dirigente di società</strong><small>Iscrivo alle tappe tutti i giocatori della mia società</small></span></label>`;
   const GEN = `<label class="choice"><input type="radio" name="ruolo" value="genitore" ${solo ? '' : 'checked'}><span><strong>Genitore</strong><small>${solo ? 'Inserisco i dati di mio figlio: alle tappe lo iscrive la sua società' : 'Iscrivo mio figlio o mia figlia alle tappe'}</small></span></label>`;
+  const PART = `<label class="choice"><input type="radio" name="ruolo" value="partecipante" ${solo ? 'checked' : ''}><span><strong>Società partecipante</strong><small>Sono responsabile o dirigente: iscrivo alle tappe i giocatori della mia società</small></span></label>`;
+  const ORG = `<label class="choice"><input type="radio" name="ruolo" value="organizzatrice"><span><strong>Società organizzatrice</strong><small>Come sopra, e in più gestisco la tappa della mia società: iscritti, gironi e risultati</small></span></label>`;
+  const opzioniSoc = soloOrg => `<option value="">Scegli la società…</option>${(soloOrg ? organizzatrici(societa) : societa).map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}${soloOrg ? '' : '<option value="nuova">Non è in elenco</option>'}`;
   app.innerHTML = `
     <div class="wrap">
       <section class="login-shell wide">
@@ -142,14 +144,14 @@ export async function registrati(app) {
           : 'Registrati per inserire i dati di tuo figlio e iscriverlo alle tappe del circuito. Se sei il responsabile di una società, puoi iscrivere tutti i tuoi giocatori.',
           ['I dati si inseriscono una volta per tutta la stagione', 'Ogni tappa si iscrive in pochi clic, fino alla chiusura', 'Gironi, tabelloni e classifica si seguono dal sito'])}
         <section class="login-panel">
-          <div class="login-heading"><span class="eyebrow-dark">Nuovo account</span><h2>Registrati</h2><p>Ci vuole un minuto. Riceverai un'email per confermare l'indirizzo.</p></div>
+          <div class="login-heading"><span class="eyebrow-dark">Nuovo account</span><h2>Registrati</h2><p>Ci vuole un minuto.</p></div>
           <p class="required-note">${R} Campi obbligatori.</p>
           <form id="f-reg" novalidate>
             <fieldset class="field">
               <legend>Chi sei? ${R}</legend>
-              <div class="choice-row">
-                ${solo ? RESP : GEN}
-                ${solo ? GEN : RESP}
+              <div class="choice-row three">
+                ${solo ? PART + GEN : GEN + PART}
+                ${ORG}
               </div>
             </fieldset>
             <div class="grid-2">
@@ -162,11 +164,8 @@ export async function registrati(app) {
             </div>
             <div class="field">
               <label for="r-soc" id="r-soc-label">La tua società ${R}</label>
-              <select id="r-soc" required>
-                <option value="">Scegli la società…</option>
-                ${societa.map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}
-                <option value="nuova">Non è in elenco</option>
-              </select>
+              <select id="r-soc" required>${opzioniSoc(false)}</select>
+              <small class="hint" id="r-soc-hint" hidden>Le società organizzatrici del circuito. L'account viene abilitato dagli organizzatori.</small>
             </div>
             <div id="r-nuova" hidden>
               <div class="grid-2">
@@ -189,10 +188,24 @@ export async function registrati(app) {
   collegaOcchi(app);
   collegaRegole(app, 'r-pass', 'r-pass2');
   $('#r-soc').addEventListener('change', e => { $('#r-nuova').hidden = e.target.value !== 'nuova'; });
-  const ruolo = () => document.querySelector('input[name=ruolo]:checked').value;
-  const etichettaSoc = () => { $('#r-soc-label').innerHTML = `${ruolo() === 'genitore' ? 'Società di tuo figlio' : 'La tua società'} ${R}`; };
-  document.querySelectorAll('input[name=ruolo]').forEach(r => r.addEventListener('change', etichettaSoc));
-  etichettaSoc();
+  const scelta = () => document.querySelector('input[name=ruolo]:checked').value;
+  const ruolo = () => (scelta() === 'genitore' ? 'genitore' : 'responsabile');
+  let ultimaScelta = null;
+  const aggiornaSoc = () => {
+    const sc = scelta();
+    $('#r-soc-label').innerHTML = `${sc === 'genitore' ? 'Società di tuo figlio' : 'La tua società'} ${R}`;
+    const org = sc === 'organizzatrice';
+    if ((ultimaScelta === 'organizzatrice') !== org || ultimaScelta === null) {
+      const prima = $('#r-soc').value;
+      $('#r-soc').innerHTML = opzioniSoc(org);
+      if ([...$('#r-soc').options].some(o => o.value === prima)) $('#r-soc').value = prima;
+      $('#r-nuova').hidden = $('#r-soc').value !== 'nuova';
+    }
+    $('#r-soc-hint').hidden = !org;
+    ultimaScelta = sc;
+  };
+  document.querySelectorAll('input[name=ruolo]').forEach(r => r.addEventListener('change', aggiornaSoc));
+  aggiornaSoc();
 
   const err = $('#r-err');
   const mostraErr = m => { err.textContent = m; err.hidden = false; };
@@ -230,13 +243,19 @@ export async function registrati(app) {
     });
     inviando(btn, false);
     if (error) return mostraErr(messaggioErrore(error));
-    if (data.session) { location.hash = '#area'; return; }
+    if (data.session) {
+      // conferma email disattivata: si entra subito
+      await caricaSessione();
+      toast(ruolo() === 'responsabile' ? 'Account creato. Appena gli organizzatori ti abilitano potrai iscrivere i giocatori.' : 'Account creato: ora inserisci i dati di tuo figlio.');
+      location.hash = '#area';
+      return;
+    }
     app.innerHTML = `
       <div class="wrap"><div class="card login-done">
         <span class="eyebrow-dark">Account creato</span>
         <h2>Ultimo passo: conferma l'email</h2>
         <p>Ti abbiamo scritto a <strong>${esc(data.user?.email || '')}</strong>. Apri il messaggio e premi il link di conferma, poi accedi.</p>
-        <p class="muted">${ruolo() === 'responsabile' ? 'Puoi subito inserire i giocatori. Potrai iscriverli alle tappe appena un organizzatore abilita il tuo account.' : solo ? 'Potrai inserire i dati di tuo figlio o tua figlia. L\'iscrizione alle tappe la fa il responsabile della sua società.' : 'Potrai inserire i dati di tuo figlio o tua figlia e iscriverlo alle tappe.'} Non trovi l'email? Controlla anche nello spam.</p>
+        <p class="muted">${scelta() === 'organizzatrice' ? 'Appena un organizzatore abilita il tuo account potrai gestire le tappe della tua società e iscrivere i tuoi giocatori.' : ruolo() === 'responsabile' ? 'Puoi subito inserire i giocatori. Potrai iscriverli alle tappe appena un organizzatore abilita il tuo account.' : solo ? 'Potrai inserire i dati di tuo figlio o tua figlia. L\'iscrizione alle tappe la fa il responsabile della sua società.' : 'Potrai inserire i dati di tuo figlio o tua figlia e iscriverlo alle tappe.'} Non trovi l'email? Controlla anche nello spam.</p>
         <a class="btn" href="#accedi">Torna all'accesso</a>
       </div></div>`;
   });

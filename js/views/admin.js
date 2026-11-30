@@ -1,5 +1,5 @@
 // Pannello organizzatori.
-import { sb, q, sessione, isAdmin, elencoSocieta, elencoCategorie, impostazioni, STATI_FITET } from '../db.js';
+import { sb, q, sessione, isAdmin, puoOrganizzare, elencoSocieta, elencoCategorie, impostazioni, STATI_FITET } from '../db.js';
 import { badgeFitet } from './area.js';
 import { esc, organizzatrici, $, $$, toast, modale, conferma, caricamento, vuoto, dataBreve, statoChip, scaricaCSV, messaggioErrore, STATI_TAPPA } from '../ui.js';
 import { renderGara } from './gara.js';
@@ -8,18 +8,21 @@ const SEZIONI = [
   ['tappe', 'Tappe'],
   ['iscrizioni', 'Iscrizioni'],
   ['gara', 'Giorno di gara'],
-  ['account', 'Account'],
-  ['societa', 'Circuito'],
+  ['account', 'Account', true],
+  ['societa', 'Circuito', true],
 ];
+const sezioni = () => SEZIONI.filter(([, , soloAdmin]) => !soloAdmin || isAdmin());
 const stato = { sezione: 'tappe', tappaId: null };
 
 export async function admin(app) {
   if (!sessione.user) { location.hash = '#accedi'; return; }
-  if (!isAdmin()) { app.innerHTML = `<div class="wrap section">${vuoto('Area riservata agli organizzatori', 'Il tuo account non ha i permessi di organizzazione.', '<a class="btn btn-primary" href="#area">Vai ai tuoi giocatori</a>')}</div>`; return; }
+  if (!puoOrganizzare()) { app.innerHTML = `<div class="wrap section">${vuoto('Area riservata agli organizzatori', 'Qui entrano gli organizzatori del circuito e i responsabili delle società organizzatrici, dopo l\'abilitazione.', '<a class="btn btn-primary" href="#area">Vai ai tuoi giocatori</a>')}</div>`; return; }
+  if (!sezioni().some(([k]) => k === stato.sezione)) stato.sezione = 'tappe';
   app.innerHTML = `
     <div class="wrap section">
       <h1>Organizzazione</h1>
-      <div class="tabs admin-tabs" role="tablist">${SEZIONI.map(([k, t]) => `<button role="tab" class="tab" data-sez="${k}" aria-selected="${stato.sezione === k}">${t}</button>`).join('')}</div>
+      ${isAdmin() ? '' : '<p class="muted">Gestisci le tappe organizzate dalla tua società: dati e locandina, iscritti e presenze, gironi, tabelloni e risultati.</p>'}
+      <div class="tabs admin-tabs" role="tablist">${sezioni().map(([k, t]) => `<button role="tab" class="tab" data-sez="${k}" aria-selected="${stato.sezione === k}">${t}</button>`).join('')}</div>
       <div id="sez"></div>
     </div>`;
   $$('[data-sez]').forEach(b => b.addEventListener('click', () => { stato.sezione = b.dataset.sez; $$('[data-sez]').forEach(x => x.setAttribute('aria-selected', String(x === b))); mostra(); }));
@@ -36,7 +39,8 @@ async function mostra() {
 }
 
 async function tutteLeTappe() {
-  return q(sb.from('tappe').select('*, tappe_categorie(categoria_id, ora), organizzatore:societa_organizzatrice_id(nome)').order('data'));
+  const tappe = await q(sb.from('tappe').select('*, tappe_categorie(categoria_id, ora), organizzatore:societa_organizzatrice_id(nome)').order('data'));
+  return isAdmin() ? tappe : tappe.filter(t => t.societa_organizzatrice_id && t.societa_organizzatrice_id === sessione.profilo?.societa_id);
 }
 
 function selettoreTappa(tappe) {
@@ -54,7 +58,7 @@ async function sezTappe(el) {
   const conteggi = await q(sb.from('iscrizioni').select('tappa_id'));
   const n = id => conteggi.filter(c => c.tappa_id === id).length;
   el.innerHTML = `
-    <div class="toolbar"><p class="muted">Le tappe in bozza sono visibili solo agli organizzatori.</p><button class="btn btn-primary" id="nuova-tappa">+ Nuova tappa</button></div>
+    <div class="toolbar">${isAdmin() ? '<p class="muted">Le tappe in bozza sono visibili solo agli organizzatori.</p><button class="btn btn-primary" id="nuova-tappa">+ Nuova tappa</button>' : '<p class="muted">Le tappe della tua società. Per aggiungerne una nuova, chiedi agli organizzatori del circuito.</p>'}</div>
     ${tappe.length ? `<div class="table-scroll"><table class="table">
       <thead><tr><th>Data</th><th class="col-tappa">Tappa</th><th>Stato</th><th>Categorie</th><th class="num">Iscritti</th><th class="actions"><span class="sr-only">Azioni</span></th></tr></thead>
       <tbody>${tappe.map(t => `<tr>
@@ -63,9 +67,9 @@ async function sezTappe(el) {
         <td>${statoChip(t)}</td>
         <td>${[...(t.tappe_categorie || [])].sort((a, b) => (a.ora || '').localeCompare(b.ora || '')).map(tc => `<span class="nowrap">${tc.ora ? `<small class="muted">${esc(tc.ora)}</small> ` : ''}${esc(categorie.find(c => c.id === tc.categoria_id)?.nome || '')}</span>`).join('<br>') || '<span class="muted">nessuna</span>'}</td>
         <td class="num">${n(t.id)}</td>
-        <td class="actions"><div class="acts">${t.stato === 'aperta' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:chiusa">Chiudi iscrizioni</button>` : t.stato === 'chiusa' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:aperta">Riapri iscrizioni</button>` : t.stato === 'bozza' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:aperta">Pubblica e apri</button>` : ''}<a class="btn btn-ghost btn-sm" href="#tappa-${t.id}">Apri</a><button class="btn btn-ghost btn-sm" data-mod="${t.id}">Modifica</button><button class="btn btn-ghost btn-sm" data-dup="${t.id}" title="Crea una nuova tappa partendo da questa">Duplica</button><a class="btn btn-ghost btn-sm" href="#locandina-${t.id}" target="_blank" rel="noopener">Locandina</a><button class="icon-btn danger" data-del="${t.id}" aria-label="Elimina ${esc(t.titolo)}" title="Elimina">✕</button></div></td>
-      </tr>`).join('')}</tbody></table></div>` : vuoto('Nessuna tappa', 'Crea la prima tappa della stagione.')}`;
-  $('#nuova-tappa').addEventListener('click', () => formTappa(null, categorie));
+        <td class="actions"><div class="acts">${t.stato === 'aperta' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:chiusa">Chiudi iscrizioni</button>` : t.stato === 'chiusa' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:aperta">Riapri iscrizioni</button>` : t.stato === 'bozza' ? `<button class="btn btn-ghost btn-sm" data-stato="${t.id}:aperta">Pubblica e apri</button>` : ''}<a class="btn btn-ghost btn-sm" href="#tappa-${t.id}">Apri</a><button class="btn btn-ghost btn-sm" data-mod="${t.id}">Modifica</button>${isAdmin() ? `<button class="btn btn-ghost btn-sm" data-dup="${t.id}" title="Crea una nuova tappa partendo da questa">Duplica</button>` : ''}<a class="btn btn-ghost btn-sm" href="#locandina-${t.id}" target="_blank" rel="noopener">Locandina</a>${isAdmin() ? `<button class="icon-btn danger" data-del="${t.id}" aria-label="Elimina ${esc(t.titolo)}" title="Elimina">✕</button>` : ''}</div></td>
+      </tr>`).join('')}</tbody></table></div>` : vuoto('Nessuna tappa', isAdmin() ? 'Crea la prima tappa della stagione.' : 'Non ci sono ancora tappe assegnate alla tua società.')}`;
+  $('#nuova-tappa')?.addEventListener('click', () => formTappa(null, categorie));
   $$('[data-stato]', el).forEach(b => b.addEventListener('click', async () => {
     const [id, nuovo] = b.dataset.stato.split(':');
     const t = tappe.find(x => x.id === Number(id));
@@ -113,7 +117,7 @@ async function formTappa(t, categorie, copia = false) {
       </div>
       <div class="grid-2">
         <div class="field"><label for="t-org">Società che organizza</label>
-          <select id="t-org"><option value="">—</option>${organizzatrici(societa).concat(societa.filter(s => !s.organizzatrice)).map(s => `<option value="${s.id}" ${t?.societa_organizzatrice_id === s.id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></div>
+          <select id="t-org" ${isAdmin() ? '' : 'disabled'}><option value="">—</option>${organizzatrici(societa).concat(societa.filter(s => !s.organizzatrice)).map(s => `<option value="${s.id}" ${t?.societa_organizzatrice_id === s.id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></div>
         <div class="field"><label for="t-stato">Stato</label>
           <select id="t-stato">${Object.entries(STATI_TAPPA).map(([k, v]) => `<option value="${k}" ${((nuova ? 'bozza' : t?.stato) || 'bozza') === k ? 'selected' : ''}>${v.testo}</option>`).join('')}</select>
           <small class="hint">In bozza la vedono solo gli organizzatori</small></div>
@@ -216,8 +220,8 @@ async function formTappa(t, categorie, copia = false) {
 // ================= ISCRIZIONI =================
 async function sezIscrizioni(el) {
   const [tappe, categorie, societa] = await Promise.all([tutteLeTappe(), elencoCategorie(), elencoSocieta()]);
-  if (!tappe.length) { el.innerHTML = vuoto('Nessuna tappa', 'Crea prima una tappa.'); return; }
-  el.innerHTML = `<div class="toolbar">${selettoreTappa(tappe)}<div class="row-wrap"><button class="btn btn-ghost btn-sm" id="agg-isc">+ Iscrivi un giocatore</button><button class="btn btn-ghost btn-sm" id="csv">Scarica elenco (CSV)</button></div></div><div id="isc-body">${caricamento()}</div>`;
+  if (!tappe.length) { el.innerHTML = vuoto('Nessuna tappa', isAdmin() ? 'Crea prima una tappa.' : 'Non ci sono ancora tappe assegnate alla tua società.'); return; }
+  el.innerHTML = `<div class="toolbar">${selettoreTappa(tappe)}<div class="row-wrap">${isAdmin() ? '<button class="btn btn-ghost btn-sm" id="agg-isc">+ Iscrivi un giocatore</button>' : ''}<button class="btn btn-ghost btn-sm" id="csv">Scarica elenco (CSV)</button></div></div><div id="isc-body">${caricamento()}</div>`;
   $('#sel-tappa').addEventListener('change', e => { stato.tappaId = Number(e.target.value); mostra(); });
   const tappa = tappe.find(t => t.id === stato.tappaId);
   const isc = await q(sb.from('iscrizioni').select('*, giocatore:giocatore_id(id, nome, cognome, anno_nascita, sesso, societa_id, stato_fitet, tessera_fitet, classifica_verificata)').eq('tappa_id', tappa.id));
@@ -239,13 +243,13 @@ async function sezIscrizioni(el) {
           <td class="num">${r.giocatore?.anno_nascita || '–'}</td>
           <td>${esc(nomeSoc(r.giocatore?.societa_id))}</td>
           <td class="fitet-cell">${badgeFitet(r.giocatore || {})}${r.giocatore?.tessera_fitet ? `<small class="block muted selectable">Tess. ${esc(r.giocatore.tessera_fitet)}</small>` : ''}
-            <button class="link-btn" data-verifica="${r.giocatore?.id}">${r.giocatore?.classifica_verificata ? 'Annulla verifica' : 'Verifica'}</button></td>
+            ${isAdmin() ? `<button class="link-btn" data-verifica="${r.giocatore?.id}">${r.giocatore?.classifica_verificata ? 'Annulla verifica' : 'Verifica'}</button>` : ''}</td>
           <td class="muted">${esc(chi(r.creato_da))}</td>
           <td><div class="seg" role="group" aria-label="Presenza">
             <button class="${r.presente === true ? 'on ok' : ''}" data-pres="${r.id}:true">Presente</button>
             <button class="${r.presente === false ? 'on no' : ''}" data-pres="${r.id}:false">Assente</button>
           </div></td>
-          <td class="actions"><button class="icon-btn danger" data-rim="${r.id}" aria-label="Rimuovi iscrizione" title="Rimuovi iscrizione">✕</button></td>
+          <td class="actions">${isAdmin() ? `<button class="icon-btn danger" data-rim="${r.id}" aria-label="Rimuovi iscrizione" title="Rimuovi iscrizione">✕</button>` : ''}</td>
         </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nessun iscritto in questa categoria.</p>'}
     </section>`;
   }).join('') : vuoto('Nessun iscritto a questa tappa', 'Le iscrizioni fatte dalle società compariranno qui.'));
@@ -273,7 +277,7 @@ async function sezIscrizioni(el) {
     for (const r of isc) righe.push([categorie.find(c => c.id === r.categoria_id)?.nome, r.giocatore?.cognome, r.giocatore?.nome, r.giocatore?.anno_nascita, r.giocatore?.sesso, nomeSoc(r.giocatore?.societa_id), STATI_FITET[r.giocatore?.stato_fitet] || '', r.giocatore?.tessera_fitet || '', r.giocatore?.classifica_verificata ? 'sì' : 'no', chi(r.creato_da), r.presente === true ? 'presente' : r.presente === false ? 'assente' : '']);
     scaricaCSV(`iscritti-${tappa.data}.csv`, righe);
   });
-  $('#agg-isc').addEventListener('click', () => iscriviDaAdmin(tappa, cats, isc));
+  $('#agg-isc')?.addEventListener('click', () => iscriviDaAdmin(tappa, cats, isc));
 }
 
 function verificaClassifica(g) {
@@ -325,7 +329,7 @@ async function iscriviDaAdmin(tappa, cats, isc) {
 // ================= GIORNO DI GARA =================
 async function sezGara(el) {
   const [tappe, categorie] = await Promise.all([tutteLeTappe(), elencoCategorie()]);
-  if (!tappe.length) { el.innerHTML = vuoto('Nessuna tappa', 'Crea prima una tappa.'); return; }
+  if (!tappe.length) { el.innerHTML = vuoto('Nessuna tappa', isAdmin() ? 'Crea prima una tappa.' : 'Non ci sono ancora tappe assegnate alla tua società.'); return; }
   const html = selettoreTappa(tappe);
   const tappa = tappe.find(t => t.id === stato.tappaId);
   const cats = categorie.filter(c => (tappa.tappe_categorie || []).some(tc => tc.categoria_id === c.id));
@@ -369,7 +373,7 @@ async function sezAccount(el) {
       <h3>Responsabili da approvare <span class="count">${attesa.length}</span></h3>
       ${attesa.length ? `<div class="table-scroll"><table class="table compact"><tbody>${attesa.map(p => `<tr>
         <td><strong>${esc(p.nome)} ${esc(p.cognome)}</strong><small class="block muted selectable">${esc(p.email || '')}${p.telefono ? ' · ' + esc(p.telefono) : ''}</small></td>
-        <td>${esc(nomeSoc(p.societa_id))}</td>
+        <td>${esc(nomeSoc(p.societa_id))}${societa.find(x => x.id === p.societa_id)?.organizzatrice ? '<small class="block muted">Società organizzatrice: potrà gestire le sue tappe e inserire i risultati</small>' : ''}</td>
         <td class="actions"><button class="btn btn-primary btn-sm" data-ok="${p.id}">Approva</button><button class="btn btn-ghost btn-sm" data-no="${p.id}">Rendi genitore</button></td>
       </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nessuna richiesta in attesa.</p>'}
     </section>
@@ -413,6 +417,19 @@ async function sezAccount(el) {
 }
 
 // ================= SOCIETÀ E CATEGORIE =================
+// [30,24,18,18,13,13,13,13] <-> [{fino:1,punti:30},{fino:2,punti:24},{fino:4,punti:18},{fino:8,punti:13}]
+function puntiInTesto(tab) {
+  const t = (Array.isArray(tab) && tab.length ? tab : [{ fino: 1, punti: 30 }, { fino: 2, punti: 24 }, { fino: 4, punti: 18 }, { fino: 8, punti: 13 }]).slice().sort((a, b) => a.fino - b.fino);
+  const out = []; let da = 1;
+  for (const r of t) { for (let p = da; p <= r.fino; p++) out.push(r.punti); da = r.fino + 1; }
+  return out.join(', ');
+}
+function testoInPunti(lista) {
+  const tab = [];
+  lista.forEach((pt, i) => { const ult = tab[tab.length - 1]; if (ult && ult.punti === pt) ult.fino = i + 1; else tab.push({ fino: i + 1, punti: pt }); });
+  return tab;
+}
+
 async function sezSocieta(el) {
   const [societa, categorie, imp] = await Promise.all([elencoSocieta(true), elencoCategorie(true), impostazioni(true)]);
   el.innerHTML = `
@@ -425,7 +442,11 @@ async function sezSocieta(el) {
       </div>
       <div class="field"><label for="ci-premi">Premi standard di tappa</label><input id="ci-premi" value="${esc(imp.premi_default || '')}"></div>
       <div class="field"><label for="ci-pag">Pagamento standard</label><textarea id="ci-pag" rows="2" placeholder="es. Pagamento della società in un'unica soluzione, in palestra o con bonifico">${esc(imp.pagamento_default || '')}</textarea><small class="hint">Ogni società organizzatrice può mettere il suo IBAN nella singola tappa.</small></div>
-      <div class="field"><label for="ci-gp">Grand Prix</label><textarea id="ci-gp" rows="2">${esc(imp.grand_prix || '')}</textarea></div>
+      <div class="grid-2">
+        <div class="field"><label for="ci-punti">Punti Grand Prix per piazzamento</label><input id="ci-punti" value="${esc(puntiInTesto(imp.tabella_punti))}" inputmode="numeric"><small class="hint">Dal 1° in giù, separati da virgola. Es. "30, 24, 18, 18, 13, 13, 13, 13" = punti ai primi 8.</small></div>
+        <div class="field"><label for="ci-part">Punti agli altri partecipanti</label><input id="ci-part" type="number" min="0" value="${esc(imp.punti_partecipazione ?? 0)}"><small class="hint">0 = solo i piazzati in tabella prendono punti</small></div>
+      </div>
+      <div class="field"><label for="ci-gp">Premiazione del Grand Prix</label><textarea id="ci-gp" rows="2">${esc(imp.grand_prix || '')}</textarea></div>
       <div class="row-end"><button class="btn btn-primary">Salva regole</button></div>
     </form>
     <div class="two-col">
@@ -443,8 +464,10 @@ async function sezSocieta(el) {
   $('#f-circ').addEventListener('submit', async e => {
     e.preventDefault();
     const v = id => $(id).value.trim();
+    const punti = v('#ci-punti').split(/[,;\s]+/).filter(Boolean).map(Number);
+    if (!punti.length || punti.some(n => !Number.isInteger(n) || n < 0)) return toast('Scrivi i punti come numeri interi separati da virgola, es. 30, 24, 18, 18.', 'error');
     try {
-      await q(sb.from('impostazioni').update({ data_classifica: v('#ci-data') || null, quota_default: v('#ci-quota') === '' ? null : Number(v('#ci-quota')), premi_default: v('#ci-premi') || null, pagamento_default: v('#ci-pag') || null, grand_prix: v('#ci-gp') || null }).eq('id', 1));
+      await q(sb.from('impostazioni').update({ data_classifica: v('#ci-data') || null, quota_default: v('#ci-quota') === '' ? null : Number(v('#ci-quota')), premi_default: v('#ci-premi') || null, pagamento_default: v('#ci-pag') || null, grand_prix: v('#ci-gp') || null, tabella_punti: testoInPunti(punti), punti_partecipazione: Number(v('#ci-part')) || 0 }).eq('id', 1));
       await impostazioni(true);
       toast('Regole salvate.');
     } catch (ex) { toast(messaggioErrore(ex), 'error'); }

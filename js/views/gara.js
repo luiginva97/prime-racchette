@@ -1,5 +1,5 @@
 // Gironi e tabellone di una categoria in una tappa: vista pubblica e gestione organizzatori.
-import { sb, q } from '../db.js';
+import { sb, q, impostazioni } from '../db.js';
 import { esc, $, $$, toast, modale, conferma, caricamento, vuoto, messaggioErrore } from '../ui.js';
 import * as T from '../torneo.js';
 
@@ -113,7 +113,9 @@ export async function renderGara(el, tappa, catId, opz = {}) {
       try {
         const piazz = T.calcolaPiazzamenti(pTab, classifiche, tappa.qualificati_per_girone);
         await q(sb.from('risultati').delete().eq('tappa_id', tappa.id).eq('categoria_id', catId));
-        const righe = Object.entries(piazz).map(([gid, p]) => ({ tappa_id: tappa.id, categoria_id: catId, giocatore_id: Number(gid), piazzamento: p, punti: T.puntiPerPiazzamento(p) }));
+        const imp = await impostazioni(true);
+        const tab = Array.isArray(imp.tabella_punti) && imp.tabella_punti.length ? imp.tabella_punti : T.TABELLA_PUNTI;
+        const righe = Object.entries(piazz).map(([gid, p]) => ({ tappa_id: tappa.id, categoria_id: catId, giocatore_id: Number(gid), piazzamento: p, punti: T.puntiPerPiazzamento(p, tab, imp.punti_partecipazione ?? 0) }));
         if (righe.length) await q(sb.from('risultati').insert(righe));
         toast(`Risultati salvati per ${righe.length} giocatori. La classifica del circuito è aggiornata.`);
         $('#step-ris', el)?.classList.add('done');

@@ -4,16 +4,21 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 /** Stato della sessione condiviso da tutte le pagine. */
-export const sessione = { user: null, profilo: null };
+export const sessione = { user: null, profilo: null, organizzatrice: false };
 
 export async function caricaSessione() {
   const { data } = await sb.auth.getSession();
   sessione.user = data.session?.user || null;
   sessione.profilo = null;
+  sessione.organizzatrice = false;
   if (sessione.user) {
     const { data: p } = await sb.from('profili').select('*').eq('id', sessione.user.id).maybeSingle();
     sessione.profilo = p;
     await completaSocietaNuova();
+    if (p?.societa_id && p.ruolo === 'responsabile' && p.approvato) {
+      const { data: s } = await sb.from('societa').select('organizzatrice').eq('id', p.societa_id).maybeSingle();
+      sessione.organizzatrice = !!s?.organizzatrice;
+    }
   }
   return sessione;
 }
@@ -36,6 +41,9 @@ async function completaSocietaNuova() {
 
 export const isAdmin = () => sessione.profilo?.ruolo === 'admin';
 export const isResponsabile = () => sessione.profilo?.ruolo === 'responsabile' && sessione.profilo?.approvato;
+/** Responsabile approvato di una società organizzatrice: gestisce le tappe della sua società. */
+export const isOrganizzatore = () => isResponsabile() && sessione.organizzatrice;
+export const puoOrganizzare = () => isAdmin() || isOrganizzatore();
 
 export async function q(promise) {
   const { data, error } = await promise;
@@ -64,7 +72,7 @@ export const STATI_FITET = {
 
 let cacheImpostazioni = null;
 export async function impostazioni(forza = false) {
-  if (!cacheImpostazioni || forza) cacheImpostazioni = (await q(sb.from('impostazioni').select('*').eq('id', 1).maybeSingle())) || { solo_societa: false };
+  if (!cacheImpostazioni || forza) cacheImpostazioni = (await q(sb.from('impostazioni').select('*').eq('id', 1).maybeSingle())) || { solo_societa: false, tabella_punti: null, punti_partecipazione: 0 };
   return cacheImpostazioni;
 }
 

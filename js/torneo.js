@@ -218,17 +218,16 @@ export function calcolaPiazzamenti(tabellone, classificheGironi, qualificatiPerG
 }
 
 /** Punti di circuito per piazzamento. Modificabile qui. */
+// Valori predefiniti: punti solo ai primi 8. Gli admin li cambiano in Organizzazione → Circuito.
 export const TABELLA_PUNTI = [
   { fino: 1, punti: 30 },
   { fino: 2, punti: 24 },
   { fino: 4, punti: 18 },
   { fino: 8, punti: 13 },
-  { fino: 16, punti: 9 },
-  { fino: 32, punti: 6 },
 ];
-export const PUNTI_PARTECIPAZIONE = 3;
+export const PUNTI_PARTECIPAZIONE = 0;
 
-export function puntiPerPiazzamento(p) {
-  for (const r of TABELLA_PUNTI) if (p <= r.fino) return r.punti;
-  return PUNTI_PARTECIPAZIONE;
+export function puntiPerPiazzamento(p, tabella = TABELLA_PUNTI, partecipazione = PUNTI_PARTECIPAZIONE) {
+  for (const r of [...tabella].sort((a, b) => a.fino - b.fino)) if (p <= r.fino) return r.punti;
+  return partecipazione;
 }

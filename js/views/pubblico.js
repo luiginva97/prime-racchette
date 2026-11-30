@@ -270,7 +270,7 @@ async function tabRisultati(body, t, cats) {
 }
 
 export async function classifica(app, _id, annullato) {
-  app.innerHTML = `<div class="wrap section"><h1>Classifica del circuito</h1><p class="lead-dark">Somma dei punti conquistati in tutte le tappe ${esc(STAGIONE)}.</p><div id="cl">${caricamento()}</div></div>`;
+  app.innerHTML = `<div class="wrap section"><h1>Classifica Grand Prix</h1><p class="lead-dark">Somma dei punti conquistati in tutte le prove ${esc(STAGIONE)}. I risultati completi di ogni prova sono nella pagina della tappa.</p><div id="cl">${caricamento()}</div></div>`;
   const [ris, categorie, societa, tappeL] = await Promise.all([
     q(sb.from('risultati').select('*')), elencoCategorie(), elencoSocieta(), caricaTappe(),
   ]);
@@ -292,11 +292,11 @@ export async function classifica(app, _id, annullato) {
       per[r.giocatore_id].tot += r.punti;
       per[r.giocatore_id].tappe[r.tappa_id] = r;
     }
-    const righe = Object.values(per).sort((a, b) => b.tot - a.tot);
+    const righe = Object.values(per).filter(r => r.tot > 0).sort((a, b) => b.tot - a.tot);
     let pos = 0, prec = null;
     righe.forEach((r, i) => { if (r.tot !== prec) { pos = i + 1; prec = r.tot; } r.pos = pos; });
     $('#cl-body').innerHTML = `<div class="table-scroll"><table class="table">
-      <thead><tr><th class="num">#</th><th>Giocatore</th><th>Società</th>${tappeConRis.map(t => `<th class="num" title="${esc(t.titolo)}">${esc(dataBreve(t.data).split(' ').slice(0, 2).join(' '))}</th>`).join('')}<th class="num">Totale</th></tr></thead>
+      <thead><tr><th class="num">#</th><th>Giocatore</th><th>Società</th>${tappeConRis.map(t => `<th class="num" title="${esc(t.titolo)}"><a href="#tappa-${t.id}">${t.numero_prova ? `${t.numero_prova}ª` : esc(dataBreve(t.data).split(' ').slice(0, 2).join(' '))}</a></th>`).join('')}<th class="num">Totale</th></tr></thead>
       <tbody>${righe.map(r => {
         const g = nomi[r.id];
         return `<tr class="${r.pos <= 3 ? 'podio p' + r.pos : ''}"><td class="num">${r.pos}</td><td><strong>${esc(g?.nome_pubblico || '')}</strong></td><td class="muted">${esc(societa.find(s => s.id === g?.societa_id)?.nome || '')}</td>
@@ -311,32 +311,34 @@ export async function classifica(app, _id, annullato) {
 export async function regolamento(app) {
   const [categorie, imp] = await Promise.all([elencoCategorie(), impostazioni()]);
   const dataCl = imp.data_classifica ? dataLunga(imp.data_classifica).replace(/^\S+ /, '') : null;
-  const fasce = TABELLA_PUNTI.map((r, i) => {
-    const da = i === 0 ? 1 : TABELLA_PUNTI[i - 1].fino + 1;
+  const tab = (Array.isArray(imp.tabella_punti) && imp.tabella_punti.length ? imp.tabella_punti : TABELLA_PUNTI).slice().sort((a, b) => a.fino - b.fino);
+  const partecip = imp.punti_partecipazione ?? PUNTI_PARTECIPAZIONE;
+  const fasce = tab.map((r, i) => {
+    const da = i === 0 ? 1 : tab[i - 1].fino + 1;
     return `<tr><td>${da === r.fino ? `${da}°` : `${da}°–${r.fino}°`}</td><td class="num">${r.punti}</td></tr>`;
   }).join('');
   app.innerHTML = `
     <div class="wrap section prose">
       <h1>Regolamento</h1>
-      <p class="muted">Bozza da completare a cura dell'organizzazione.</p>
-      <h2>Chi può partecipare</h2>
+            <h2>Chi può partecipare</h2>
       <p>Il circuito è riservato ai ragazzi che si avvicinano al tennistavolo e non hanno ancora esperienza di tornei ufficiali, o partecipano poco alle gare FITeT o CSI.</p>
       <p>Possono partecipare gli atleti <strong>non tesserati FITeT</strong> e i <strong>tesserati FITeT fuori quadro</strong>. Non possono partecipare gli atleti con classifica FITeT.${dataCl ? ` Per tutte le prove fa testo la classifica aggiornata al <strong>${esc(dataCl)}</strong>.` : ''}</p>
-      <p>Al momento dell'iscrizione la società dichiara la situazione FITeT e il numero di tessera; gli organizzatori la verificano prima della tappa.</p>
+      <p>Al momento dell'iscrizione si dichiara la situazione FITeT e, se tesserato, il numero di tessera; gli organizzatori la verificano prima della tappa.</p>
       <h2>Categorie</h2>
       <ul>${categorie.map(c => `<li><strong>${esc(c.nome)}</strong>${c.descrizione ? `: ${esc(c.descrizione)}` : ''}</li>`).join('')}</ul>
       <h2>Formula di gioco</h2>
-      <p>Prima fase a gironi all'italiana (3–4 giocatori, compagni di società separati quando possibile). I primi classificati di ogni girone accedono al tabellone a eliminazione diretta.</p>
+      <p>Prima fase a gironi all'italiana (3–4 giocatori, compagni di società separati quando possibile). Il primo e il secondo di ogni girone accedono al tabellone a eliminazione diretta.</p>
       <p>Classifica del girone: vittorie; in caso di parità tra due giocatori conta lo scontro diretto; poi il quoziente set e il quoziente punti.</p>
       <p>Set a 11 punti con 2 punti di scarto. Partite al meglio dei 3 set (o dei 5, se indicato nella tappa).</p>
-      <h2>Punti per la classifica del circuito</h2>
+      <h2>Punti per il Grand Prix</h2>
+      <p>In ogni prova prendono punti ${partecip ? 'tutti i partecipanti' : `i primi ${tab[tab.length - 1]?.fino || 8} classificati di ogni categoria`}. La classifica del Grand Prix è la somma dei punti di tutte le prove.</p>
       <table class="table compact narrow"><thead><tr><th>Piazzamento</th><th class="num">Punti</th></tr></thead><tbody>${fasce}
-        <tr><td>Oltre</td><td class="num">${PUNTI_PARTECIPAZIONE}</td></tr></tbody></table>
+        ${partecip ? `<tr><td>Altri partecipanti</td><td class="num">${partecip}</td></tr>` : ''}</tbody></table>
       <p>Chi non supera il girone si classifica a pari merito con chi ha chiuso il girone nella stessa posizione.</p>
-      ${imp.grand_prix ? `<h2>Grand Prix</h2><p>${esc(imp.grand_prix)} Per questo è consigliato partecipare al maggior numero possibile di prove.</p>` : ''}
+      ${imp.grand_prix ? `<h2>Premiazione del Grand Prix</h2><p>${esc(imp.grand_prix)} Per questo è consigliato partecipare al maggior numero possibile di prove.</p>` : ''}
       ${imp.premi_default ? `<h2>Premi di tappa</h2><p>${esc(imp.premi_default)}.</p>` : ''}
       <h2>Iscrizioni</h2>
-      <p>Le iscrizioni si fanno online dal responsabile della società, entro la data di chiusura indicata per ogni tappa. Dopo la chiusura non si accettano nuove iscrizioni dal sito: per casi particolari contattare gli organizzatori. Fino alla chiusura è possibile ritirare un giocatore.</p>
+      <p>Le iscrizioni si fanno online${imp.solo_societa ? ' dal responsabile della società' : ', dal genitore o dal responsabile della società'}, entro la data di chiusura indicata per ogni tappa. Dopo la chiusura non si accettano nuove iscrizioni dal sito: per casi particolari contattare gli organizzatori. Fino alla chiusura è possibile ritirare un giocatore.</p>
       ${imp.quota_default != null ? `<p>La quota di iscrizione è di ${esc(euro(imp.quota_default))} a giocatore per tappa, salvo diversa indicazione. È preferibile che paghi la società in un'unica soluzione, in palestra o con bonifico: i dati sono nella pagina di ogni tappa.</p>` : ''}
       <p>Locandina e informazioni di ogni tappa sono pubblicate nella pagina della tappa.</p>
     </div>`;

@@ -1,4 +1,4 @@
-import { sb, sessione, caricaSessione, isAdmin, elencoSocieta } from './db.js';
+import { sb, sessione, caricaSessione, isAdmin, puoOrganizzare, elencoSocieta } from './db.js';
 import { $, $$, esc, messaggioErrore, stripLoghi } from './ui.js';
 import { EMAIL_CONTATTO } from './config.js';
 import * as pubblico from './views/pubblico.js';
@@ -35,7 +35,7 @@ function aggiornaNav(nome) {
   const u = $('#nav-utente');
   if (sessione.user) {
     u.innerHTML = `
-      ${isAdmin() ? '<a href="#admin" data-nav="admin">Organizzazione</a>' : ''}
+      ${puoOrganizzare() ? '<a href="#admin" data-nav="admin">Organizzazione</a>' : ''}
       <a href="#area" data-nav="area" class="nav-cta">Giocatori e iscrizioni</a>
       <button class="link-btn" id="esci">Esci</button>`;
     $('#esci').addEventListener('click', async () => {
