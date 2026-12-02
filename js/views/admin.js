@@ -407,7 +407,7 @@ async function sezAccount(el) {
     try { await q(sb.from('profili').update({ approvato: true }).eq('id', b.dataset.ok)); toast('Responsabile approvato.'); mostra(); } catch (e) { toast(messaggioErrore(e), 'error'); }
   }));
   $$('[data-no]', el).forEach(b => b.addEventListener('click', async () => {
-    try { await q(sb.from('profili').update({ ruolo: 'genitore', approvato: false }).eq('id', b.dataset.no)); toast('Account impostato come genitore.'); mostra(); } catch (e) { toast(messaggioErrore(e), 'error'); }
+    try { await q(sb.from('profili').update({ ruolo: 'genitore', approvato: true }).eq('id', b.dataset.no)); toast('Account impostato come genitore.'); mostra(); } catch (e) { toast(messaggioErrore(e), 'error'); }
   }));
   $$('[data-rimadm]', el).forEach(b => b.addEventListener('click', async () => {
     if (!await conferma('Rimuovere l\'organizzatore?', `${esc(b.dataset.rimadm)} non potrà più registrarsi come organizzatore. Se ha già un account, cambia il ruolo dal pannello Supabase.`, 'Rimuovi', true)) return;
