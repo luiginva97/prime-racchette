@@ -366,7 +366,7 @@ export async function regolamento(app) {
       <p>In ogni prova prendono punti ${partecip ? 'tutti i partecipanti' : `i primi ${tab[tab.length - 1]?.fino || 8} classificati di ogni categoria`}. La classifica del Grand Prix è la somma dei punti di tutte le prove.</p>
       <table class="table compact narrow"><thead><tr><th>Piazzamento</th><th class="num">Punti</th></tr></thead><tbody>${fasce}
         ${partecip ? `<tr><td>Altri partecipanti</td><td class="num">${partecip}</td></tr>` : ''}</tbody></table>
-      <p>Chi esce nello stesso turno viene ordinato in base a chi l'ha eliminato (perdere contro chi arriva più avanti vale di più), poi alla posizione nel girone, alle vittorie, ai set e ai punti: così non ci sono pari merito.</p>
+      <p>Ogni piazzamento è assegnato a un solo ragazzo: in caso di parità decidono lo scontro diretto, i set e i punti.</p>
       ${imp.grand_prix ? `<h2>Premiazione del Grand Prix</h2><p>${esc(imp.grand_prix)} Per questo è consigliato partecipare al maggior numero possibile di prove.</p>` : ''}
       ${imp.premi_default ? `<h2>Premi di tappa</h2><p>${esc(imp.premi_default)}.</p>` : ''}
       <h2>Iscrizioni</h2>
