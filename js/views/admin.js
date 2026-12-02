@@ -370,8 +370,8 @@ async function sezAccount(el) {
     <section class="block card">
       <h3>Chi può iscrivere i giocatori alle tappe</h3>
       <div class="choice-row">
-        <label class="choice"><input type="radio" name="chi-iscrive" value="true" ${imp.solo_societa ? 'checked' : ''}><span><strong>Solo i responsabili di società</strong><small>I genitori possono inserire i dati, ma l'iscrizione la fa la società</small></span></label>
-        <label class="choice"><input type="radio" name="chi-iscrive" value="false" ${imp.solo_societa ? '' : 'checked'}><span><strong>Società e genitori</strong><small>Anche i genitori iscrivono direttamente</small></span></label>
+        <label class="choice"><input type="radio" name="chi-iscrive" value="true" ${imp.solo_societa ? 'checked' : ''}><span><strong>Solo i responsabili di società</strong><small>Genitori e giocatori possono inserire i dati, ma l'iscrizione la fa la società</small></span></label>
+        <label class="choice"><input type="radio" name="chi-iscrive" value="false" ${imp.solo_societa ? '' : 'checked'}><span><strong>Società, genitori e giocatori</strong><small>Anche genitori e giocatori iscrivono direttamente</small></span></label>
       </div>
     </section>
     <section class="block">

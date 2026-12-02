@@ -55,7 +55,7 @@ export async function home(app, _id, annullato) {
           </div>
           <p class="lead">Tornei di tennistavolo per ragazze e ragazzi che stanno iniziando: la prima esperienza di gara, contro avversari del proprio livello, in un ambiente sereno.</p>
           <div class="hero-cta">
-            <a class="btn btn-lg" href="${sessione.user ? '#area' : '#registrati'}">Iscrivi tuo figlio <span aria-hidden="true">→</span></a>
+            <a class="btn btn-lg" href="${sessione.user ? '#area' : '#registrati'}">Iscrivi un giocatore <span aria-hidden="true">→</span></a>
             <a class="btn btn-ghost-light btn-lg" href="#tappe">Calendario</a>
           </div>
           <p style="margin:26px 0 0"><span class="hero-season">Stagione ${esc(STAGIONE)}</span></p>
@@ -79,7 +79,7 @@ export async function home(app, _id, annullato) {
 
     <section class="band">
       <div class="wrap section">
-        <h2 id="passi-titolo">Come iscrivere tuo figlio</h2>
+        <h2 id="passi-titolo">Come iscrivere un giocatore</h2>
         <ol class="steps" id="passi"></ol>
         <p class="muted passi-nota" id="passi-nota"></p>
       </div>
@@ -103,8 +103,8 @@ export async function home(app, _id, annullato) {
   const [tappe, categorie, societa, imp] = await Promise.all([caricaTappe(), elencoCategorie(), elencoSocieta(), impostazioni()]);
   if (annullato()) return;
   const passi = [
-    ['Crea un account', 'Registrati come genitore con la tua email: ci vuole un minuto.'],
-    ['Inserisci i dati di tuo figlio', 'Nome, cognome, anno di nascita, società in cui gioca e situazione FITeT. Lo fai una volta sola, vale per tutta la stagione.'],
+    ['Crea un account', 'Registrati come genitore o giocatore con la tua email: ci vuole un minuto.'],
+    ['Inserisci i dati del giocatore', 'Nome, cognome, anno di nascita, società in cui gioca e situazione FITeT. Lo fai una volta sola, vale per tutta la stagione.'],
     imp.solo_societa
       ? ['La società lo iscrive alle tappe', 'Il responsabile della sua società vede i dati e lo iscrive alle prove, entro la chiusura delle iscrizioni.']
       : ['Iscrivilo alle tappe', 'Scegli a quali prove partecipa, entro la chiusura delle iscrizioni. La categoria viene proposta in base all\'anno di nascita.'],
@@ -198,7 +198,7 @@ export async function tappa(app, id, annullato) {
           ${t.contatto ? `<p class="note">Informazioni: <span class="selectable">${linkContatto(t.contatto)}</span></p>` : ''}
           ${testoChiusura(t) ? `<p class="chiusura">${esc(testoChiusura(t))}${aperte && imp.solo_societa ? ' A iscrivere i giocatori sono i responsabili delle società.' : ''}</p>` : ''}
           <div class="hero-cta">
-            ${aperte ? `<a class="btn btn-lg" href="${sessione.user ? '#area' : '#accedi'}">${imp.solo_societa ? 'Iscrivi i tuoi giocatori' : 'Iscrivi tuo figlio'}</a>` : ''}
+            ${aperte ? `<a class="btn btn-lg" href="${sessione.user ? '#area' : '#accedi'}">${imp.solo_societa ? 'Iscrivi i tuoi giocatori' : 'Iscrivi un giocatore'}</a>` : ''}
             ${isPdf ? `<a class="btn btn-ghost" href="${esc(t.locandina_url)}" target="_blank" rel="noopener">Apri la locandina (PDF)</a>` : ''}
             ${!t.locandina_url ? `<a class="btn btn-ghost" href="#locandina-${t.id}">Locandina da stampare o condividere</a>` : ''}
           </div>

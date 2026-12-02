@@ -2,7 +2,7 @@ import { sb, q, sessione, isAdmin, isResponsabile, elencoSocieta, elencoCategori
 import { ultimoCert, statoCert, badgeCert, caricaCertificati, modaleCertificati } from '../certificati.js';
 import { esc, $, $$, toast, modale, conferma, caricamento, vuoto, dataLunga, dataParti, iscrizioniAperte, messaggioErrore } from '../ui.js';
 
-const RUOLI = { genitore: 'Genitore', responsabile: 'Responsabile di società', admin: 'Organizzazione' };
+const RUOLI = { genitore: 'Genitore o giocatore', responsabile: 'Responsabile di società', admin: 'Organizzazione' };
 
 export async function area(app, _id, annullato) {
   if (!sessione.user) { location.hash = '#accedi'; return; }
@@ -23,7 +23,7 @@ export async function area(app, _id, annullato) {
 
   const avvisi = [];
   if (p.ruolo === 'responsabile' && !p.approvato) avvisi.push(`<div class="alert alert-warn">Il tuo account di responsabile per <strong>${esc(nomeSoc(p.societa_id))}</strong> aspetta l'abilitazione degli organizzatori. ${iscrive ? 'Intanto puoi già inserire e iscrivere i giocatori che aggiungi tu.' : 'Intanto puoi inserire i giocatori: potrai iscriverli alle tappe appena un organizzatore ti abilita.'}</div>`);
-  else if (!iscrive) avvisi.push(`<div class="alert alert-warn">Alle tappe iscrive la società. Inserisci qui i dati di tuo figlio o tua figlia: il responsabile della sua società li vedrà e potrà iscriverlo.</div>`);
+  else if (!iscrive) avvisi.push(`<div class="alert alert-warn">Alle tappe iscrive la società. Inserisci qui i dati del giocatore: il responsabile della sua società li vedrà e potrà iscriverlo.</div>`);
   const daCompletare = giocatori.filter(g => !g.stato_fitet).length;
   if (daCompletare) avvisi.push(`<div class="alert alert-warn">${daCompletare === 1 ? 'Un giocatore non ha' : `${daCompletare} giocatori non hanno`} ancora la situazione FITeT: senza non si può iscrivere. Premi "Modifica" accanto al nome.</div>`);
   if (!p.societa_id && p.ruolo !== 'admin') avvisi.push(`<div class="alert alert-warn">Manca la tua società. <button class="link-btn" id="set-soc">Indicala ora</button></div>`);
@@ -34,7 +34,7 @@ export async function area(app, _id, annullato) {
   const tappeVisibili = tappe.filter(t => isAdmin() || iscrizioniAperte(t));
 
   const gen = p.ruolo === 'genitore';
-  const lblAgg = gen ? '+ Aggiungi un figlio' : '+ Aggiungi giocatore';
+  const lblAgg = gen ? '+ Aggiungi un giocatore' : '+ Aggiungi giocatore';
   app.innerHTML = `
     <div class="wrap section">
       <div class="area-head">
@@ -48,15 +48,15 @@ export async function area(app, _id, annullato) {
 
       <section class="block">
         <div class="section-head">
-          <h2>${isResponsabile() ? `Giocatori di ${esc(nomeSoc(p.societa_id))}` : isAdmin() ? 'Tutti i giocatori' : gen ? 'I tuoi ragazzi' : 'I tuoi giocatori'} <span class="count">${giocatori.length}</span></h2>
+          <h2>${isResponsabile() ? `Giocatori di ${esc(nomeSoc(p.societa_id))}` : isAdmin() ? 'Tutti i giocatori' : gen ? 'I tuoi giocatori' : 'I tuoi giocatori'} <span class="count">${giocatori.length}</span></h2>
           ${giocatori.length > 8 ? '<input type="search" id="cerca-g" class="search" placeholder="Cerca per nome" aria-label="Cerca giocatore">' : ''}
         </div>
-        <div id="lista-g">${giocatori.length ? tabellaGiocatori(giocatori, nomeSoc, categorie, certs) : (gen ? vuoto('Inserisci i dati di tuo figlio', 'Nome, cognome, anno di nascita, società e situazione FITeT. Lo fai una volta sola, poi lo iscrivi alle tappe qui sotto.', `<button class="btn btn-primary" data-nuovo>${lblAgg}</button>`) : vuoto('Ancora nessun giocatore', 'Inserisci i tuoi giocatori: lo fai una volta sola, poi li iscrivi a ogni tappa.', `<button class="btn btn-primary" data-nuovo>${lblAgg}</button>`))}</div>
+        <div id="lista-g">${giocatori.length ? tabellaGiocatori(giocatori, nomeSoc, categorie, certs) : (gen ? vuoto('Inserisci i dati del giocatore', 'Nome, cognome, anno di nascita, società e situazione FITeT. Lo fai una volta sola, poi lo iscrivi alle tappe qui sotto.', `<button class="btn btn-primary" data-nuovo>${lblAgg}</button>`) : vuoto('Ancora nessun giocatore', 'Inserisci i tuoi giocatori: lo fai una volta sola, poi li iscrivi a ogni tappa.', `<button class="btn btn-primary" data-nuovo>${lblAgg}</button>`))}</div>
       </section>
 
       <section class="block">
         <h2>Iscrizioni alle tappe</h2>
-        <div id="lista-isc">${!tappeVisibili.length ? vuoto('Nessuna tappa con iscrizioni aperte', 'Quando si aprono le iscrizioni di una tappa, la trovi qui.') : !giocatori.length ? vuoto(gen ? 'Prima inserisci i dati di tuo figlio' : 'Prima inserisci un giocatore', 'Poi potrai iscriverlo alle tappe aperte.') : tappeVisibili.map(t => cardIscrizioni(t, giocatori, iscrizioni, categorie, iscrive, certs)).join('')}</div>
+        <div id="lista-isc">${!tappeVisibili.length ? vuoto('Nessuna tappa con iscrizioni aperte', 'Quando si aprono le iscrizioni di una tappa, la trovi qui.') : !giocatori.length ? vuoto(gen ? 'Prima inserisci i dati del giocatore' : 'Prima inserisci un giocatore', 'Poi potrai iscriverlo alle tappe aperte.') : tappeVisibili.map(t => cardIscrizioni(t, giocatori, iscrizioni, categorie, iscrive, certs)).join('')}</div>
       </section>
     </div>`;
 

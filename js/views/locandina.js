@@ -67,7 +67,7 @@ export async function locandina(app, id, annullato) {
       <section class="poster-iscr">
         <div>
           <strong>${imp.solo_societa ? 'Iscrizioni online a cura delle società' : 'Iscrizioni online'}</strong>
-          <span>${imp.solo_societa ? 'I responsabili di società iscrivono i ragazzi dal sito del circuito:' : 'Genitori e società iscrivono i ragazzi dal sito del circuito:'}</span>
+          <span>${imp.solo_societa ? 'I responsabili di società iscrivono i ragazzi dal sito del circuito:' : 'Genitori, giocatori e società iscrivono dal sito del circuito:'}</span>
           <span class="poster-link">${esc(linkCorto)}</span>
           ${t.contatto ? `<span>Informazioni: ${esc(t.contatto)}</span>` : ''}
         </div>

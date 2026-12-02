@@ -132,7 +132,7 @@ export async function registrati(app) {
   const [societa, imp] = await Promise.all([elencoSocieta(), impostazioni(), caricaLoghi()]);
   const solo = imp.solo_societa;
   const R = '<span class="req" aria-hidden="true">*</span>';
-  const GEN = `<label class="choice"><input type="radio" name="ruolo" value="genitore" ${solo ? '' : 'checked'}><span><strong>Genitore</strong><small>${solo ? 'Inserisco i dati di mio figlio: alle tappe lo iscrive la sua società' : 'Iscrivo mio figlio o mia figlia alle tappe'}</small></span></label>`;
+  const GEN = `<label class="choice"><input type="radio" name="ruolo" value="genitore" ${solo ? '' : 'checked'}><span><strong>Genitore o giocatore</strong><small>${solo ? 'Inserisco i dati del giocatore: alle tappe lo iscrive la sua società' : 'Iscrivo un giocatore (mio figlio o me stesso) alle tappe'}</small></span></label>`;
   const PART = `<label class="choice"><input type="radio" name="ruolo" value="partecipante" ${solo ? 'checked' : ''}><span><strong>Società partecipante</strong><small>Sono responsabile o dirigente: iscrivo alle tappe i giocatori della mia società</small></span></label>`;
   const ORG = `<label class="choice"><input type="radio" name="ruolo" value="organizzatrice"><span><strong>Società organizzatrice</strong><small>Come sopra, e in più gestisco la tappa della mia società: iscritti, gironi e risultati</small></span></label>`;
   const opzioniSoc = soloOrg => `<option value="">Scegli la società…</option>${(soloOrg ? organizzatrici(societa) : societa).map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}${soloOrg ? '' : '<option value="nuova">Non è in elenco</option>'}`;
@@ -141,7 +141,7 @@ export async function registrati(app) {
       <section class="login-shell wide">
         ${lato('Crea il tuo account', solo
           ? 'Ai tornei iscrivono le società. Se sei il responsabile o un dirigente, registrati qui: dopo il controllo degli organizzatori potrai iscrivere i tuoi ragazzi.'
-          : 'Registrati per inserire i dati di tuo figlio e iscriverlo alle tappe del circuito. Se sei il responsabile di una società, puoi iscrivere tutti i tuoi giocatori.',
+          : 'Registrati per inserire i dati di un giocatore e iscriverlo alle tappe del circuito. Se sei il responsabile di una società, puoi iscrivere tutti i tuoi giocatori.',
           ['I dati si inseriscono una volta per tutta la stagione', 'Ogni tappa si iscrive in pochi clic, fino alla chiusura', 'Gironi, tabelloni e classifica si seguono dal sito'])}
         <section class="login-panel">
           <div class="login-heading"><span class="eyebrow-dark">Nuovo account</span><h2>Registrati</h2><p>Ci vuole un minuto.</p></div>
@@ -176,7 +176,7 @@ export async function registrati(app) {
             </div>
             ${campoPassword('r-pass', `Password ${R}`, 'new-password', 'aria-describedby="password-help" required')}${aiutoPassword()}</div>
             ${campoPassword('r-pass2', `Ripeti password ${R}`, 'new-password', 'aria-describedby="password-match" required')}<div id="password-match" class="password-match" aria-live="polite">Ripeti la password per verificarla.</div></div>
-            <label class="check"><input type="checkbox" id="r-privacy"> <span>Ho letto l'<a href="#privacy" target="_blank">informativa privacy</a>. Sono il genitore o tutore del giocatore, oppure il responsabile della società indicata.</span></label>
+            <label class="check"><input type="checkbox" id="r-privacy"> <span>Ho letto l'<a href="#privacy" target="_blank">informativa privacy</a>. Sono il giocatore, il genitore o tutore del giocatore, oppure il responsabile della società indicata.</span></label>
             <p class="form-error" id="r-err" role="alert" hidden></p>
             <button class="btn login-submit" type="submit">Crea account <span aria-hidden="true">→</span></button>
           </form>
@@ -193,7 +193,7 @@ export async function registrati(app) {
   let ultimaScelta = null;
   const aggiornaSoc = () => {
     const sc = scelta();
-    $('#r-soc-label').innerHTML = `${sc === 'genitore' ? 'Società di tuo figlio' : 'La tua società'} ${R}`;
+    $('#r-soc-label').innerHTML = `${sc === 'genitore' ? 'Società del giocatore' : 'La tua società'} ${R}`;
     const org = sc === 'organizzatrice';
     if ((ultimaScelta === 'organizzatrice') !== org || ultimaScelta === null) {
       const prima = $('#r-soc').value;
@@ -246,7 +246,7 @@ export async function registrati(app) {
     if (data.session) {
       // conferma email disattivata: si entra subito
       await caricaSessione();
-      toast(ruolo() === 'responsabile' ? 'Account creato. Appena gli organizzatori ti abilitano potrai iscrivere i giocatori.' : 'Account creato: ora inserisci i dati di tuo figlio.');
+      toast(ruolo() === 'responsabile' ? 'Account creato. Appena gli organizzatori ti abilitano potrai iscrivere i giocatori.' : 'Account creato: ora inserisci i dati del giocatore.');
       location.hash = '#area';
       return;
     }
@@ -255,7 +255,7 @@ export async function registrati(app) {
         <span class="eyebrow-dark">Account creato</span>
         <h2>Ultimo passo: conferma l'email</h2>
         <p>Ti abbiamo scritto a <strong>${esc(data.user?.email || '')}</strong>. Apri il messaggio e premi il link di conferma, poi accedi.</p>
-        <p class="muted">${scelta() === 'organizzatrice' ? 'Appena un organizzatore abilita il tuo account potrai gestire le tappe della tua società e iscrivere i tuoi giocatori.' : ruolo() === 'responsabile' ? 'Puoi subito inserire i giocatori. Potrai iscriverli alle tappe appena un organizzatore abilita il tuo account.' : solo ? 'Potrai inserire i dati di tuo figlio o tua figlia. L\'iscrizione alle tappe la fa il responsabile della sua società.' : 'Potrai inserire i dati di tuo figlio o tua figlia e iscriverlo alle tappe.'} Non trovi l'email? Controlla anche nello spam.</p>
+        <p class="muted">${scelta() === 'organizzatrice' ? 'Appena un organizzatore abilita il tuo account potrai gestire le tappe della tua società e iscrivere i tuoi giocatori.' : ruolo() === 'responsabile' ? 'Puoi subito inserire i giocatori. Potrai iscriverli alle tappe appena un organizzatore abilita il tuo account.' : solo ? 'Potrai inserire i dati del giocatore. L\'iscrizione alle tappe la fa il responsabile della sua società.' : 'Potrai inserire i dati del giocatore e iscriverlo alle tappe.'} Non trovi l'email? Controlla anche nello spam.</p>
         <a class="btn" href="#accedi">Torna all'accesso</a>
       </div></div>`;
   });
