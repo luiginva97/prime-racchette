@@ -252,9 +252,8 @@ export function nomeTurno(turno, turniTotali) {
 /**
  * Piazzamenti finali di una categoria.
  * Con spareggio=true nessuno resta a pari merito: chi esce nello stesso turno del tabellone
- * viene ordinato per (1) piazzamento di chi lo ha eliminato (perdere col vincitore vale di più),
- * (2) posizione nel girone, (3) % vittorie, (4) quoziente set, (5) quoziente punti del girone.
- * Chi non supera il girone: per posizione nel girone, poi gli stessi criteri.
+ * viene ordinato per piazzamento di chi lo ha eliminato (perdere col vincitore vale di più).
+ * Chi non supera il girone: a pari merito per posizione nel girone.
  */
 export function calcolaPiazzamenti(tabellone, classificheGironi, qualificatiPerGirone, spareggio = true) {
   const piazz = {};
@@ -286,19 +285,8 @@ export function calcolaPiazzamenti(tabellone, classificheGironi, qualificatiPerG
   }
   if (!spareggio) return piazz;
 
-  const stat = {};
-  for (const c of classificheGironi) for (const r of c) stat[r.id] = r;
-  const quoz = (a, b) => (b === 0 ? (a > 0 ? Infinity : 0) : a / b);
-  const chiave = id => {
-    const r = stat[id] || {};
-    return [
-      eliminatoDa[id] != null ? (piazz[eliminatoDa[id]] ?? 999) : 999,
-      r.posizione ?? 99,
-      -(r.giocate ? r.vinte / r.giocate : 0),
-      -quoz(r.setV || 0, r.setP || 0),
-      -quoz(r.puntiV || 0, r.puntiP || 0),
-    ];
-  };
+  // unico criterio: il piazzamento di chi ha eliminato il giocatore
+  const chiave = id => [eliminatoDa[id] != null ? (piazz[eliminatoDa[id]] ?? 999) : 999];
   const confronta = (a, b) => { const ka = chiave(a), kb = chiave(b); for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i]; return 0; };
   // dal piazzamento migliore al peggiore: chi ha eliminato qualcuno ha già il suo posto definitivo
   const valori = [...new Set(Object.values(piazz))].sort((a, b) => a - b);
