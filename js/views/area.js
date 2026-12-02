@@ -1,4 +1,5 @@
 import { sb, q, sessione, isAdmin, isResponsabile, elencoSocieta, elencoCategorie, categoriaSuggerita, puoIscrivere, STATI_FITET } from '../db.js';
+import { ultimoCert, badgeCert, caricaCertificati, modaleCertificati } from '../certificati.js';
 import { esc, $, $$, toast, modale, conferma, caricamento, vuoto, dataLunga, dataParti, iscrizioniAperte, messaggioErrore } from '../ui.js';
 
 const RUOLI = { genitore: 'Genitore', responsabile: 'Responsabile di società', admin: 'Organizzazione' };
@@ -16,6 +17,7 @@ export async function area(app, _id, annullato) {
   if (annullato()) return;
   const ids = giocatori.map(g => g.id);
   const iscrizioni = ids.length ? await q(sb.from('iscrizioni').select('*').in('giocatore_id', ids)) : [];
+  const certs = await caricaCertificati(ids);
   if (annullato()) return;
   const nomeSoc = id => societa.find(s => s.id === id)?.nome || '—';
 
@@ -60,6 +62,7 @@ export async function area(app, _id, annullato) {
   // ---- giocatori
   $$('#nuovo-g, [data-nuovo]').forEach(b => b.addEventListener('click', () => formGiocatore(null, societa, ricarica)));
   $$('[data-modifica]').forEach(b => b.addEventListener('click', () => formGiocatore(giocatori.find(g => g.id === Number(b.dataset.modifica)), societa, ricarica)));
+  $$('[data-cert]').forEach(b => b.addEventListener('click', () => modaleCertificati(giocatori.find(g => g.id === Number(b.dataset.cert)), { puoModificare: true, fatto: ricarica })));
   $$('[data-elimina]').forEach(b => b.addEventListener('click', async () => {
     const g = giocatori.find(x => x.id === Number(b.dataset.elimina));
     if (!await conferma('Eliminare il giocatore?', `${esc(g.nome)} ${esc(g.cognome)} verrà rimosso insieme alle sue iscrizioni e ai suoi risultati.`, `Elimina ${g.nome}`, true)) return;
@@ -91,9 +94,9 @@ export async function area(app, _id, annullato) {
   }));
 }
 
-function tabellaGiocatori(giocatori, nomeSoc, categorie) {
+function tabellaGiocatori(giocatori, nomeSoc, categorie, certs) {
   return `<div class="table-scroll"><table class="table">
-    <thead><tr><th>Giocatore</th><th class="num">Anno</th><th>Società</th><th>Categoria</th><th>FITeT</th><th class="actions"><span class="sr-only">Azioni</span></th></tr></thead>
+    <thead><tr><th>Giocatore</th><th class="num">Anno</th><th>Società</th><th>Categoria</th><th>FITeT</th><th>Certificato medico</th><th class="actions"><span class="sr-only">Azioni</span></th></tr></thead>
     <tbody>${giocatori.map(g => `
       <tr data-nome="${esc((g.nome + ' ' + g.cognome).toLowerCase())}">
         <td><strong>${esc(g.nome)} ${esc(g.cognome)}</strong>${g.sesso ? ` <small class="muted">${g.sesso}</small>` : ''}</td>
@@ -101,6 +104,7 @@ function tabellaGiocatori(giocatori, nomeSoc, categorie) {
         <td>${esc(nomeSoc(g.societa_id))}</td>
         <td>${esc(categoriaSuggerita(categorie, g.anno_nascita)?.nome || '–')}</td>
         <td>${badgeFitet(g)}</td>
+        <td>${badgeCert(ultimoCert(certs, g.id))} <button class="link-btn" data-cert="${g.id}">${ultimoCert(certs, g.id) ? 'Gestisci' : 'Carica'}</button></td>
         <td class="actions">
           <button class="btn btn-ghost btn-sm" data-modifica="${g.id}">Modifica</button>
           <button class="icon-btn danger" data-elimina="${g.id}" aria-label="Elimina ${esc(g.nome)}" title="Elimina">✕</button>

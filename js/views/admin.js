@@ -1,4 +1,5 @@
 // Pannello organizzatori.
+import { ultimoCert, badgeCert, caricaCertificati, modaleCertificati } from '../certificati.js';
 import { sb, q, sessione, isAdmin, puoOrganizzare, elencoSocieta, elencoCategorie, impostazioni, STATI_FITET } from '../db.js';
 import { badgeFitet } from './area.js';
 import { esc, organizzatrici, $, $$, toast, modale, conferma, caricamento, vuoto, dataBreve, statoChip, scaricaCSV, messaggioErrore, STATI_TAPPA } from '../ui.js';
@@ -225,6 +226,7 @@ async function sezIscrizioni(el) {
   $('#sel-tappa').addEventListener('change', e => { stato.tappaId = Number(e.target.value); mostra(); });
   const tappa = tappe.find(t => t.id === stato.tappaId);
   const isc = await q(sb.from('iscrizioni').select('*, giocatore:giocatore_id(id, nome, cognome, anno_nascita, sesso, societa_id, stato_fitet, tessera_fitet, classifica_verificata)').eq('tappa_id', tappa.id));
+  const certs = await caricaCertificati(isc.map(i => i.giocatore_id));
   const daVerificare = isc.filter(i => !i.giocatore?.classifica_verificata).length;
   const profili = await q(sb.from('profili').select('id, nome, cognome, ruolo'));
   const nomeSoc = id => societa.find(s => s.id === id)?.nome || '';
@@ -237,13 +239,14 @@ async function sezIscrizioni(el) {
     return `<section class="block">
       <h3>${esc(c.nome)} <span class="count">${righe.length} iscritti · ${presenti} presenti</span></h3>
       ${righe.length ? `<div class="table-scroll"><table class="table compact">
-        <thead><tr><th>Giocatore</th><th class="num">Anno</th><th>Società</th><th>Classifica FITeT</th><th>Iscritto da</th><th>Presenza</th><th class="actions"><span class="sr-only">Azioni</span></th></tr></thead>
+        <thead><tr><th>Giocatore</th><th class="num">Anno</th><th>Società</th><th>Classifica FITeT</th><th>Certificato medico</th><th>Iscritto da</th><th>Presenza</th><th class="actions"><span class="sr-only">Azioni</span></th></tr></thead>
         <tbody>${righe.map(r => `<tr>
           <td><strong>${esc(r.giocatore?.cognome)} ${esc(r.giocatore?.nome)}</strong></td>
           <td class="num">${r.giocatore?.anno_nascita || '–'}</td>
           <td>${esc(nomeSoc(r.giocatore?.societa_id))}</td>
           <td class="fitet-cell">${badgeFitet(r.giocatore || {})}${r.giocatore?.tessera_fitet ? `<small class="block muted selectable">Tess. ${esc(r.giocatore.tessera_fitet)}</small>` : ''}
             ${isAdmin() ? `<button class="link-btn" data-verifica="${r.giocatore?.id}">${r.giocatore?.classifica_verificata ? 'Annulla verifica' : 'Verifica'}</button>` : ''}</td>
+          <td>${badgeCert(ultimoCert(certs, r.giocatore_id), tappa.data)}${ultimoCert(certs, r.giocatore_id) ? ` <button class="link-btn" data-cert="${r.giocatore_id}">Apri</button>` : ''}</td>
           <td class="muted">${esc(chi(r.creato_da))}</td>
           <td><div class="seg" role="group" aria-label="Presenza">
             <button class="${r.presente === true ? 'on ok' : ''}" data-pres="${r.id}:true">Presente</button>
@@ -266,6 +269,7 @@ async function sezIscrizioni(el) {
       if (nuovo !== null) b.className = `on ${nuovo ? 'ok' : 'no'}`;
     } catch (e) { toast(messaggioErrore(e), 'error'); }
   }));
+  $$('[data-cert]', body).forEach(b => b.addEventListener('click', () => modaleCertificati(isc.find(i => i.giocatore_id === Number(b.dataset.cert)).giocatore, { puoModificare: isAdmin(), fatto: mostra })));
   $$('[data-verifica]', body).forEach(b => b.addEventListener('click', () => verificaClassifica(isc.find(i => i.giocatore?.id === Number(b.dataset.verifica)).giocatore)));
   $$('[data-rim]', body).forEach(b => b.addEventListener('click', async () => {
     const r = isc.find(i => i.id === Number(b.dataset.rim));

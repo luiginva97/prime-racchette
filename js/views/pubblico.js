@@ -385,11 +385,13 @@ export async function privacy(app) {
       <h2>Titolare del trattamento</h2>
       <p>${esc(SOCIETA_PROMOTRICE)}, contatto: <span class="selectable">${esc(EMAIL_CONTATTO)}</span>.</p>
       <h2>Quali dati raccogliamo</h2>
-      <p>Per chi crea un account: nome, cognome, email, telefono (facoltativo), ruolo e società. Per i giocatori: nome, cognome, anno di nascita, sesso, società di appartenenza.</p>
+      <p>Per chi crea un account: nome, cognome, email, telefono (facoltativo), ruolo e società. Per i giocatori: nome, cognome, anno di nascita, sesso, società di appartenenza. Se vuoi, anche il <strong>certificato medico</strong> sportivo del giocatore (file e data di scadenza), così non va richiesto a ogni tappa.</p>
       <h2>Perché</h2>
       <p>Per gestire le iscrizioni ai tornei del circuito, comporre gironi e tabelloni, pubblicare risultati e classifiche.</p>
       <h2>Cosa è pubblico</h2>
       <p>Sul sito compaiono solo il nome, l'iniziale del cognome e la società del giocatore. Cognome completo e anno di nascita sono visibili solo a chi ha iscritto il giocatore, al responsabile della sua società e agli organizzatori.</p>
+      <h2>Certificati medici</h2>
+      <p>Il certificato contiene dati sulla salute ed è conservato in un archivio privato, non pubblico. Lo vedono solo chi lo ha caricato, il responsabile della società del giocatore e gli organizzatori delle tappe a cui il giocatore è iscritto, per verificarne la validità. Il caricamento è facoltativo e il certificato si può eliminare in qualsiasi momento; viene cancellato alla scadenza della stagione o su richiesta.</p>
       <h2>Per quanto tempo</h2>
       <p>Per la durata della stagione e per l'archivio dei risultati. Puoi chiedere in ogni momento la modifica o la cancellazione dei dati scrivendo al contatto sopra.</p>
     </div>`;
