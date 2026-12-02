@@ -81,13 +81,32 @@ window.addEventListener('hashchange', render);
 elencoSocieta().then(s => { const el = $('#footer-loghi'); if (el) el.innerHTML = stripLoghi(s, 'small'); }).catch(() => {});
 
 let ultimoUtente;
-sb.auth.onAuthStateChange(async (evento, s) => {
+// Importante: dentro questa funzione non si aspettano chiamate a Supabase (getSession, query…):
+// con una sessione scaduta il rinnovo del token tiene il "lock" e l'attesa si blocca per sempre.
+// Per questo il lavoro viene rimandato con setTimeout, fuori dalla callback.
+sb.auth.onAuthStateChange((evento, s) => {
   if (evento === 'PASSWORD_RECOVERY') { location.hash = '#nuova-password'; }
   const id = s?.user?.id || null;
   if (id === ultimoUtente && evento !== 'USER_UPDATED') return;
   ultimoUtente = id;
-  await caricaSessione();
-  render();
+  setTimeout(async () => {
+    try { await caricaSessione(); } catch (e) { console.error(e); }
+    render();
+  }, 0);
 });
+
+// Rete di sicurezza: se la pagina resta in caricamento troppo a lungo (sessione vecchia o corrotta),
+// propone di ripartire da zero invece di girare all'infinito.
+setTimeout(() => {
+  const app = document.querySelector('#app');
+  if (app && app.querySelector('.loading, .spinner, [data-caricamento]') && !app.querySelector('.alert')) {
+    app.insertAdjacentHTML('beforeend', `<div class="wrap section"><div class="alert alert-warn">Il caricamento sta durando più del solito. <button class="link-btn" id="reset-sess">Riparti da zero</button> (ti chiederà di accedere di nuovo).</div></div>`);
+    document.querySelector('#reset-sess')?.addEventListener('click', async () => {
+      try { await sb.auth.signOut({ scope: 'local' }); } catch {}
+      try { Object.keys(localStorage).filter(k => k.startsWith('sb-')).forEach(k => localStorage.removeItem(k)); } catch {}
+      location.href = location.pathname + '#home'; location.reload();
+    });
+  }
+}, 10000);
 
 window.addEventListener('pr:sessione', async () => { await caricaSessione(); render(); });
