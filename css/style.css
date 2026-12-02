@@ -440,12 +440,14 @@ p.hint.danger { color: var(--err); }
 
 /* ---------- società organizzatrici ---------- */
 .org-section { padding-block: 22px 0; }
-.org-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+.org-grid { --n: 5; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px; }
+.org-grid > .org-card { flex: 0 0 calc((100% - (var(--n) - 1) * 12px) / var(--n)); }
 .org-card { display: flex; flex-direction: column; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 12px; box-shadow: var(--shadow); text-align: center; min-width: 0; }
 .org-logo { display: grid; place-items: center; height: 86px; width: 100%; background: #fff; border-radius: 10px; }
 .org-logo img { max-height: 80px; max-width: 100%; object-fit: contain; }
 .org-name { font-weight: 650; font-size: .86rem; line-height: 1.3; }
-@media (max-width: 760px) { .org-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 960px) { .org-grid { --n: 3; } }
+@media (max-width: 560px) { .org-grid { --n: 2; } }
 .loghi { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .logo-chip { display: grid; place-items: center; background: #fff; border-radius: 10px; height: 52px; min-width: 52px; padding: 4px 8px; }
 .logo-chip img { max-height: 44px; max-width: 96px; object-fit: contain; }
