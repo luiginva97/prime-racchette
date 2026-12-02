@@ -88,6 +88,11 @@ export function categoriaSuggerita(categorie, anno) {
   return categorie.find(c => (c.anno_da == null || anno >= c.anno_da) && (c.anno_a == null || anno <= c.anno_a)) || null;
 }
 
+/** Un giocatore può giocare nella sua categoria o in una superiore, mai in una più piccola (nato prima dell'anno minimo). */
+export function categoriaAmmessa(categoria, anno) {
+  return !anno || categoria.anno_da == null || anno >= categoria.anno_da;
+}
+
 /** Nomi pubblici dei giocatori (nome + iniziale), per id. */
 export async function nomiPubblici(ids) {
   const unici = [...new Set(ids.filter(Boolean))];

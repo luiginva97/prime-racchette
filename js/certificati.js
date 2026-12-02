@@ -20,7 +20,7 @@ export function badgeCert(cert, riferimento) {
   const s = statoCert(cert, riferimento);
   if (s === 'ok') return `<span class="chip chip-ok" title="Certificato valido fino al ${esc(cert.scadenza)}">Valido fino al ${esc(dataBreve(cert.scadenza))}</span>`;
   if (s === 'scaduto') return `<span class="chip chip-err" title="Scaduto il ${esc(cert.scadenza)}">Scaduto il ${esc(dataBreve(cert.scadenza))}</span>`;
-  return '<span class="chip chip-warn">Da caricare</span>';
+  return '<span class="chip chip-err">⚑ Senza certificato</span>';
 }
 
 export async function caricaCertificati(ids) {

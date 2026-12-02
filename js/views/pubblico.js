@@ -381,7 +381,6 @@ export async function privacy(app) {
   app.innerHTML = `
     <div class="wrap section prose">
       <h1>Informativa privacy</h1>
-      <div class="alert alert-warn">Testo provvisorio: va verificato e completato dal referente privacy della società prima della pubblicazione.</div>
       <h2>Titolare del trattamento</h2>
       <p>${esc(SOCIETA_PROMOTRICE)}, contatto: <span class="selectable">${esc(EMAIL_CONTATTO)}</span>.</p>
       <h2>Quali dati raccogliamo</h2>

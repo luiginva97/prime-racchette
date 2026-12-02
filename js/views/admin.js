@@ -1,5 +1,5 @@
 // Pannello organizzatori.
-import { ultimoCert, badgeCert, caricaCertificati, modaleCertificati } from '../certificati.js';
+import { ultimoCert, statoCert, badgeCert, caricaCertificati, modaleCertificati } from '../certificati.js';
 import { sb, q, sessione, isAdmin, puoOrganizzare, elencoSocieta, elencoCategorie, impostazioni, STATI_FITET } from '../db.js';
 import { badgeFitet } from './area.js';
 import { esc, organizzatrici, $, $$, toast, modale, conferma, caricamento, vuoto, dataBreve, statoChip, scaricaCSV, messaggioErrore, STATI_TAPPA } from '../ui.js';
@@ -227,13 +227,14 @@ async function sezIscrizioni(el) {
   const tappa = tappe.find(t => t.id === stato.tappaId);
   const isc = await q(sb.from('iscrizioni').select('*, giocatore:giocatore_id(id, nome, cognome, anno_nascita, sesso, societa_id, stato_fitet, tessera_fitet, classifica_verificata)').eq('tappa_id', tappa.id));
   const certs = await caricaCertificati(isc.map(i => i.giocatore_id));
+  const senzaCert = isc.filter(i => statoCert(ultimoCert(certs, i.giocatore_id), tappa.data) !== 'ok').length;
   const daVerificare = isc.filter(i => !i.giocatore?.classifica_verificata).length;
   const profili = await q(sb.from('profili').select('id, nome, cognome, ruolo'));
   const nomeSoc = id => societa.find(s => s.id === id)?.nome || '';
   const chi = id => { const p = profili.find(x => x.id === id); return p ? `${p.nome} ${p.cognome}`.trim() + (p.ruolo === 'responsabile' ? ' (resp.)' : '') : ''; };
   const cats = categorie.filter(c => (tappa.tappe_categorie || []).some(tc => tc.categoria_id === c.id) || isc.some(i => i.categoria_id === c.id));
   const body = $('#isc-body');
-  body.innerHTML = (daVerificare ? `<div class="alert alert-warn">${daVerificare === 1 ? '1 iscritto ha' : `${daVerificare} iscritti hanno`} la classifica FITeT ancora da verificare. Controlla sul sito federale (numero di tessera) e segna "Verifica".</div>` : '') + (isc.length ? cats.map(c => {
+  body.innerHTML = (senzaCert ? `<div class="alert alert-warn">⚑ ${senzaCert === 1 ? '1 iscritto è' : `${senzaCert} iscritti sono`} senza certificato medico valido il giorno della tappa (segnalati in rosso).</div>` : '') + (daVerificare ? `<div class="alert alert-warn">${daVerificare === 1 ? '1 iscritto ha' : `${daVerificare} iscritti hanno`} la classifica FITeT ancora da verificare. Controlla sul sito federale (numero di tessera) e segna "Verifica".</div>` : '') + (isc.length ? cats.map(c => {
     const righe = isc.filter(i => i.categoria_id === c.id).sort((a, b) => (a.giocatore?.cognome || '').localeCompare(b.giocatore?.cognome || ''));
     const presenti = righe.filter(r => r.presente !== false).length;
     return `<section class="block">

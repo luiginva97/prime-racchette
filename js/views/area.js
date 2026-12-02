@@ -1,5 +1,5 @@
-import { sb, q, sessione, isAdmin, isResponsabile, elencoSocieta, elencoCategorie, categoriaSuggerita, puoIscrivere, STATI_FITET } from '../db.js';
-import { ultimoCert, badgeCert, caricaCertificati, modaleCertificati } from '../certificati.js';
+import { sb, q, sessione, isAdmin, isResponsabile, elencoSocieta, elencoCategorie, categoriaSuggerita, categoriaAmmessa, puoIscrivere, STATI_FITET } from '../db.js';
+import { ultimoCert, statoCert, badgeCert, caricaCertificati, modaleCertificati } from '../certificati.js';
 import { esc, $, $$, toast, modale, conferma, caricamento, vuoto, dataLunga, dataParti, iscrizioniAperte, messaggioErrore } from '../ui.js';
 
 const RUOLI = { genitore: 'Genitore', responsabile: 'Responsabile di società', admin: 'Organizzazione' };
@@ -28,6 +28,9 @@ export async function area(app, _id, annullato) {
   if (daCompletare) avvisi.push(`<div class="alert alert-warn">${daCompletare === 1 ? 'Un giocatore non ha' : `${daCompletare} giocatori non hanno`} ancora la situazione FITeT: senza non si può iscrivere. Premi "Modifica" accanto al nome.</div>`);
   if (!p.societa_id && p.ruolo !== 'admin') avvisi.push(`<div class="alert alert-warn">Manca la tua società. <button class="link-btn" id="set-soc">Indicala ora</button></div>`);
 
+  const senzaCert = giocatori.filter(g => statoCert(ultimoCert(certs, g.id)) !== 'ok');
+  if (senzaCert.length) avvisi.push(`<div class="alert alert-warn">⚑ ${senzaCert.length === 1 ? `Per <strong>${esc(senzaCert[0].nome)} ${esc(senzaCert[0].cognome)}</strong> manca` : `Per ${senzaCert.length} giocatori manca`} il certificato medico valido. Caricalo una volta sola dalla colonna "Certificato medico": non servirà richiederlo a ogni tappa.</div>`);
+
   const tappeVisibili = tappe.filter(t => isAdmin() || iscrizioniAperte(t));
 
   const gen = p.ruolo === 'genitore';
@@ -48,12 +51,12 @@ export async function area(app, _id, annullato) {
           <h2>${isResponsabile() ? `Giocatori di ${esc(nomeSoc(p.societa_id))}` : isAdmin() ? 'Tutti i giocatori' : gen ? 'I tuoi ragazzi' : 'I tuoi giocatori'} <span class="count">${giocatori.length}</span></h2>
           ${giocatori.length > 8 ? '<input type="search" id="cerca-g" class="search" placeholder="Cerca per nome" aria-label="Cerca giocatore">' : ''}
         </div>
-        <div id="lista-g">${giocatori.length ? tabellaGiocatori(giocatori, nomeSoc, categorie) : (gen ? vuoto('Inserisci i dati di tuo figlio', 'Nome, cognome, anno di nascita, società e situazione FITeT. Lo fai una volta sola, poi lo iscrivi alle tappe qui sotto.', `<button class="btn btn-primary" data-nuovo>${lblAgg}</button>`) : vuoto('Ancora nessun giocatore', 'Inserisci i tuoi giocatori: lo fai una volta sola, poi li iscrivi a ogni tappa.', `<button class="btn btn-primary" data-nuovo>${lblAgg}</button>`))}</div>
+        <div id="lista-g">${giocatori.length ? tabellaGiocatori(giocatori, nomeSoc, categorie, certs) : (gen ? vuoto('Inserisci i dati di tuo figlio', 'Nome, cognome, anno di nascita, società e situazione FITeT. Lo fai una volta sola, poi lo iscrivi alle tappe qui sotto.', `<button class="btn btn-primary" data-nuovo>${lblAgg}</button>`) : vuoto('Ancora nessun giocatore', 'Inserisci i tuoi giocatori: lo fai una volta sola, poi li iscrivi a ogni tappa.', `<button class="btn btn-primary" data-nuovo>${lblAgg}</button>`))}</div>
       </section>
 
       <section class="block">
         <h2>Iscrizioni alle tappe</h2>
-        <div id="lista-isc">${!tappeVisibili.length ? vuoto('Nessuna tappa con iscrizioni aperte', 'Quando si aprono le iscrizioni di una tappa, la trovi qui.') : !giocatori.length ? vuoto(gen ? 'Prima inserisci i dati di tuo figlio' : 'Prima inserisci un giocatore', 'Poi potrai iscriverlo alle tappe aperte.') : tappeVisibili.map(t => cardIscrizioni(t, giocatori, iscrizioni, categorie, iscrive)).join('')}</div>
+        <div id="lista-isc">${!tappeVisibili.length ? vuoto('Nessuna tappa con iscrizioni aperte', 'Quando si aprono le iscrizioni di una tappa, la trovi qui.') : !giocatori.length ? vuoto(gen ? 'Prima inserisci i dati di tuo figlio' : 'Prima inserisci un giocatore', 'Poi potrai iscriverlo alle tappe aperte.') : tappeVisibili.map(t => cardIscrizioni(t, giocatori, iscrizioni, categorie, iscrive, certs)).join('')}</div>
       </section>
     </div>`;
 
@@ -119,7 +122,7 @@ export function badgeFitet(g) {
   return `<span class="chip ${g.classifica_verificata ? 'chip-ok' : 'chip-muted'}" title="${g.classifica_verificata ? 'Verificato dagli organizzatori' : 'Dichiarato, da verificare'}">${testo}${g.classifica_verificata ? ' ✓' : ''}</span>`;
 }
 
-function cardIscrizioni(t, giocatori, iscrizioni, categorie, iscrive) {
+function cardIscrizioni(t, giocatori, iscrizioni, categorie, iscrive, certs) {
   const d = dataParti(t.data);
   const cats = (t.tappe_categorie || []).map(tc => categorie.find(c => c.id === tc.categoria_id)).filter(Boolean).sort((a, b) => a.ordine - b.ordine);
   const nIscritti = iscrizioni.filter(i => i.tappa_id === t.id).length;
@@ -139,18 +142,22 @@ function cardIscrizioni(t, giocatori, iscrizioni, categorie, iscrive) {
       <div class="table-scroll"><table class="table compact">
         <tbody>${giocatori.map(g => {
           const mie = iscrizioni.filter(i => i.tappa_id === t.id && i.giocatore_id === g.id);
-          const sugg = categoriaSuggerita(cats, g.anno_nascita);
+          const ammesse = cats.filter(c => categoriaAmmessa(c, g.anno_nascita));
+          const sugg = categoriaSuggerita(ammesse, g.anno_nascita) || ammesse[0];
+          const cert = ultimoCert(certs, g.id);
           return `<tr data-nome="${esc((g.nome + ' ' + g.cognome).toLowerCase())}">
             <td><strong>${esc(g.nome)} ${esc(g.cognome)}</strong></td>
             <td class="isc-cell">${mie.length ? mie.map(i => `<span class="chip chip-ok">Iscritto · ${esc(categorie.find(c => c.id === i.categoria_id)?.nome || '')}</span> ${iscrive || isAdmin() ? `<button class="link-btn danger" data-ritira="${i.id}">Ritira</button>` : ''}`).join(' ')
               : !iscrive ? '<span class="muted">Non iscritto</span>'
               : !g.stato_fitet ? '<span class="muted">Manca la situazione FITeT</span>'
-              : g.stato_fitet === 'classificato' ? '<span class="muted">Non ammesso: ha una classifica FITeT</span>' : `
+              : g.stato_fitet === 'classificato' ? '<span class="muted">Non ammesso: ha una classifica FITeT</span>'
+              : !ammesse.length ? '<span class="muted">Nessuna categoria di questa tappa è adatta all\'età</span>' : `
               <label class="sr-only" for="cat-${t.id}-${g.id}">Categoria per ${esc(g.nome)}</label>
               <select id="cat-${t.id}-${g.id}" class="select-sm">
-                ${cats.map(c => `<option value="${c.id}" ${sugg?.id === c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}
+                ${ammesse.map(c => `<option value="${c.id}" ${sugg?.id === c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}
               </select>
               <button class="btn btn-primary btn-sm" data-iscrivi="${t.id}:${g.id}">Iscrivi</button>`}
+              ${statoCert(cert, t.data) !== 'ok' ? `<span class="chip chip-err" title="Il certificato medico manca o scade prima della tappa">⚑ ${cert ? 'Certificato scaduto' : 'Senza certificato'}</span>` : ''}
             </td></tr>`;
         }).join('')}</tbody></table></div>`}
     </article>`;
