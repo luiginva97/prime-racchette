@@ -132,7 +132,7 @@ export async function registrati(app) {
   const [societa, imp] = await Promise.all([elencoSocieta(), impostazioni(), caricaLoghi()]);
   const solo = imp.solo_societa;
   const R = '<span class="req" aria-hidden="true">*</span>';
-  const GEN = `<label class="choice"><input type="radio" name="ruolo" value="genitore" ${solo ? '' : 'checked'}><span><strong>Genitore o giocatore</strong><small>${solo ? 'Inserisco i dati del giocatore: alle tappe lo iscrive la sua società' : 'Iscrivo un giocatore (mio figlio o me stesso) alle tappe'}</small></span></label>`;
+  const GEN = `<label class="choice"><input type="radio" name="ruolo" value="genitore" ${solo ? '' : 'checked'}><span><strong>Genitore o giocatore</strong><small>${solo ? 'Inserisco i dati del giocatore: alle tappe lo iscrive la sua società' : 'Iscrivo un giocatore alle tappe'}</small></span></label>`;
   const PART = `<label class="choice"><input type="radio" name="ruolo" value="partecipante" ${solo ? 'checked' : ''}><span><strong>Società partecipante</strong><small>Sono responsabile o dirigente: iscrivo alle tappe i giocatori della mia società</small></span></label>`;
   const ORG = `<label class="choice"><input type="radio" name="ruolo" value="organizzatrice"><span><strong>Società organizzatrice</strong><small>Come sopra, e in più gestisco la tappa della mia società: iscritti, gironi e risultati</small></span></label>`;
   const opzioniSoc = soloOrg => `<option value="">Scegli la società…</option>${(soloOrg ? organizzatrici(societa) : societa).map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}${soloOrg ? '' : '<option value="nuova">Non è in elenco</option>'}`;
