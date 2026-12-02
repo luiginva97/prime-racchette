@@ -103,7 +103,7 @@ export async function home(app, _id, annullato) {
   const [tappe, categorie, societa, imp] = await Promise.all([caricaTappe(), elencoCategorie(), elencoSocieta(), impostazioni()]);
   if (annullato()) return;
   const passi = [
-    ['Crea un account', 'Registrati come genitore o giocatore con la tua email: ci vuole un minuto.'],
+    ['Crea un account', 'Registrati come genitore/tutore o giocatore con la tua email: ci vuole un minuto.'],
     ['Inserisci i dati del giocatore', 'Nome, cognome, anno di nascita, società in cui gioca e situazione FITeT. Lo fai una volta sola, vale per tutta la stagione.'],
     imp.solo_societa
       ? ['La società lo iscrive alle tappe', 'Il responsabile della sua società vede i dati e lo iscrive alle prove, entro la chiusura delle iscrizioni.']
@@ -379,7 +379,7 @@ export async function regolamento(app) {
       ${imp.grand_prix ? `<h2>Premiazione del Grand Prix</h2><p>${esc(imp.grand_prix)} Per questo è consigliato partecipare al maggior numero possibile di prove.</p>` : ''}
       ${imp.premi_default ? `<h2>Premi di tappa</h2><p>${esc(imp.premi_default)}.</p>` : ''}
       <h2>Iscrizioni</h2>
-      <p>Le iscrizioni si fanno online${imp.solo_societa ? ' dal responsabile della società' : ', dal genitore o dal responsabile della società'}, entro la data di chiusura indicata per ogni tappa. Dopo la chiusura non si accettano nuove iscrizioni dal sito: per casi particolari contattare gli organizzatori. Fino alla chiusura è possibile ritirare un giocatore.</p>
+      <p>Le iscrizioni si fanno online${imp.solo_societa ? ' dal responsabile della società' : ', dal genitore/tutore, dal giocatore o dal responsabile della società'}, entro la data di chiusura indicata per ogni tappa. Dopo la chiusura non si accettano nuove iscrizioni dal sito: per casi particolari contattare gli organizzatori. Fino alla chiusura è possibile ritirare un giocatore.</p>
       ${imp.quota_default != null ? `<p>La quota di iscrizione è di ${esc(euro(imp.quota_default))} a giocatore per tappa, salvo diversa indicazione. È preferibile che paghi la società in un'unica soluzione, in palestra o con bonifico: i dati sono nella pagina di ogni tappa.</p>` : ''}
       <p>Locandina e informazioni di ogni tappa sono pubblicate nella pagina della tappa.</p>
     </div>`;

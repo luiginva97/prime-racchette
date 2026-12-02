@@ -2,7 +2,7 @@ import { sb, q, sessione, isAdmin, isResponsabile, elencoSocieta, elencoCategori
 import { ultimoCert, statoCert, badgeCert, caricaCertificati, modaleCertificati } from '../certificati.js';
 import { esc, $, $$, toast, modale, conferma, caricamento, vuoto, dataLunga, dataParti, iscrizioniAperte, messaggioErrore } from '../ui.js';
 
-const RUOLI = { genitore: 'Genitore o giocatore', responsabile: 'Responsabile di società', admin: 'Organizzazione' };
+const RUOLI = { genitore: 'Genitore/tutore o giocatore', responsabile: 'Responsabile di società', admin: 'Organizzazione' };
 
 export async function area(app, _id, annullato) {
   if (!sessione.user) { location.hash = '#accedi'; return; }

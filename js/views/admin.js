@@ -370,8 +370,8 @@ async function sezAccount(el) {
     <section class="block card">
       <h3>Chi può iscrivere i giocatori alle tappe</h3>
       <div class="choice-row">
-        <label class="choice"><input type="radio" name="chi-iscrive" value="true" ${imp.solo_societa ? 'checked' : ''}><span><strong>Solo i responsabili di società</strong><small>Genitori e giocatori possono inserire i dati, ma l'iscrizione la fa la società</small></span></label>
-        <label class="choice"><input type="radio" name="chi-iscrive" value="false" ${imp.solo_societa ? '' : 'checked'}><span><strong>Società, genitori e giocatori</strong><small>Anche genitori e giocatori iscrivono direttamente</small></span></label>
+        <label class="choice"><input type="radio" name="chi-iscrive" value="true" ${imp.solo_societa ? 'checked' : ''}><span><strong>Solo i responsabili di società</strong><small>Genitori/tutori e giocatori possono inserire i dati, ma l'iscrizione la fa la società</small></span></label>
+        <label class="choice"><input type="radio" name="chi-iscrive" value="false" ${imp.solo_societa ? '' : 'checked'}><span><strong>Società, genitori/tutori e giocatori</strong><small>Anche genitori/tutori e giocatori iscrivono direttamente</small></span></label>
       </div>
     </section>
     <section class="block">
@@ -379,7 +379,7 @@ async function sezAccount(el) {
       ${attesa.length ? `<div class="table-scroll"><table class="table compact"><tbody>${attesa.map(p => `<tr>
         <td><strong>${esc(p.nome)} ${esc(p.cognome)}</strong><small class="block muted selectable">${esc(p.email || '')}${p.telefono ? ' · ' + esc(p.telefono) : ''}</small></td>
         <td>${esc(nomeSoc(p.societa_id))}${societa.find(x => x.id === p.societa_id)?.organizzatrice ? '<small class="block muted">Società organizzatrice: potrà gestire le sue tappe e inserire i risultati</small>' : ''}</td>
-        <td class="actions"><button class="btn btn-primary btn-sm" data-ok="${p.id}">Approva</button><button class="btn btn-ghost btn-sm" data-no="${p.id}">Rendi genitore</button></td>
+        <td class="actions"><button class="btn btn-primary btn-sm" data-ok="${p.id}">Approva</button><button class="btn btn-ghost btn-sm" data-no="${p.id}">Rendi genitore/tutore</button></td>
       </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nessuna richiesta in attesa.</p>'}
     </section>
     <section class="block">
@@ -400,7 +400,7 @@ async function sezAccount(el) {
     try {
       await q(sb.from('impostazioni').update({ solo_societa: r.value === 'true' }).eq('id', 1));
       await impostazioni(true);
-      toast(r.value === 'true' ? 'Ora iscrivono solo i responsabili di società.' : 'Ora possono iscrivere anche i genitori.');
+      toast(r.value === 'true' ? 'Ora iscrivono solo i responsabili di società.' : 'Ora possono iscrivere anche genitori/tutori e giocatori.');
     } catch (e) { toast(messaggioErrore(e), 'error'); }
   }));
   $$('[data-ok]', el).forEach(b => b.addEventListener('click', async () => {
