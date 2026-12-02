@@ -125,7 +125,7 @@ export async function home(app, _id, annullato) {
   }
   const altre = societa.filter(s => !s.organizzatrice);
   $('#lista-societa').innerHTML = [...org, ...altre].length
-    ? [...org, ...altre].map(s => `<li><span>${esc(s.nome)}</span><small>${s.organizzatrice ? 'organizzatrice' : esc(s.citta || '')}</small></li>`).join('')
+    ? [...org, ...altre.sort((a, b) => a.nome.localeCompare(b.nome))].map(s => `<li><span>${esc(s.nome)}</span></li>`).join('')
     : '<li class="muted">Elenco in aggiornamento</li>';
   $('#prossima').innerHTML = prossima ? (() => {
     const d = dataParti(prossima.data);
