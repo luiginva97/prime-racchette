@@ -33,7 +33,8 @@ function cardTappa(t, categorie) {
         <div class="tappa-top">${t.numero_prova ? `<span class="prova">${t.numero_prova}ª prova</span>` : ''}${statoChip(t)}</div>
         <h3>${esc(t.titolo)}</h3>
         <p class="meta">${esc(dataLunga(t.data))}${t.scadenza_iscrizioni && iscrizioniAperte(t) ? ` · iscrizioni entro ${esc(dataBreve(t.scadenza_iscrizioni))}` : ''}</p>
-        <p class="meta">${esc(t.luogo || '')}${t.organizzatore?.nome ? ` · org. ${esc(t.organizzatore.nome)}` : ''}</p>
+        <p class="meta">📍 ${esc([t.luogo, t.indirizzo].filter(Boolean).join(', ') || 'Luogo da definire')}</p>
+        ${t.organizzatore?.nome ? `<p class="meta">Organizza ${esc(t.organizzatore.nome)}</p>` : ''}
         ${cats.length ? `<p class="cats">${cats.map(c => `<span class="tag">${c.ora ? `<b>${esc(c.ora)}</b> ` : ''}${esc(c.nome)}</span>`).join('')}</p>` : ''}
       </div>
       ${t.locandina_url && !/\.pdf$/i.test(t.locandina_url) ? `<img class="tappa-thumb" src="${esc(t.locandina_url)}" alt="Locandina ${esc(t.titolo)}" loading="lazy">` : ''}
@@ -132,7 +133,7 @@ export async function home(app, _id, annullato) {
       <p class="eyebrow">Prossima tappa</p>
       <div class="next-date"><span>${d.giorno}</span><small>${d.meseLungo}<br>${d.anno}</small></div>
       <h2>${esc(prossima.titolo)}</h2>
-      <p>${esc(prossima.luogo || '')}</p>
+      <p>${esc([prossima.luogo, prossima.indirizzo].filter(Boolean).join(', '))}</p>
       ${statoChip(prossima)}
       <a class="btn btn-light" href="#tappa-${prossima.id}">Dettagli della tappa</a>`;
   })() : `<p class="eyebrow">Prossima tappa</p><h2>Date in arrivo</h2><p>Stiamo definendo il calendario della stagione: torna a trovarci presto.</p>`;
