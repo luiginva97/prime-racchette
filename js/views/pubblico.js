@@ -123,9 +123,17 @@ export async function home(app, _id, annullato) {
       </div>`).join('');
     $('#org-section').hidden = false;
   }
-  const altre = societa.filter(s => !s.organizzatrice);
-  $('#lista-societa').innerHTML = [...org, ...altre].length
-    ? [...org, ...altre.sort((a, b) => a.nome.localeCompare(b.nome))].map(s => `<li><span>${esc(s.nome)}</span></li>`).join('')
+  // oltre alle organizzatrici, solo le società che hanno almeno un giocatore iscritto a una tappa
+  let conIscritti = new Set();
+  try {
+    const isc = await q(sb.from('iscrizioni').select('giocatore_id'));
+    const ids = [...new Set(isc.map(i => i.giocatore_id))];
+    if (ids.length) conIscritti = new Set((await q(sb.from('giocatori_pub').select('societa_id').in('id', ids))).map(g => g.societa_id));
+  } catch { /* se non si legge, restano solo le organizzatrici */ }
+  const altre = societa.filter(s => !s.organizzatrice && conIscritti.has(s.id)).sort((a, b) => a.nome.localeCompare(b.nome));
+  const tutte = [...org, ...altre];
+  $('#lista-societa').innerHTML = tutte.length
+    ? tutte.map(s => `<li><span>${esc(s.nome)}</span></li>`).join('')
     : '<li class="muted">Elenco in aggiornamento</li>';
   $('#prossima').innerHTML = prossima ? (() => {
     const d = dataParti(prossima.data);
