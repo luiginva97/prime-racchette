@@ -74,7 +74,7 @@ export async function locandina(app, id, annullato) {
         <div class="poster-qr" id="qr" aria-hidden="true"></div>
       </section>
 
-      ${t.premi ? `<p class="poster-premi">${esc(t.premi)}</p>` : ''}
+      ${t.premi ? `<section class="poster-premi"><span class="pp-label">Premi</span><ul>${t.premi.split(/[,;]\s*/).filter(Boolean).map(x => `<li><i aria-hidden="true">${/coppa|coppe|trofe/i.test(x) ? '🏆' : /medagli/i.test(x) ? '🏅' : '★'}</i><span>${esc(x.charAt(0).toUpperCase() + x.slice(1))}</span></li>`).join('')}</ul></section>` : ''}
 
       ${org.length ? `<footer class="poster-foot"><span>Un circuito organizzato da</span><div>${org.map(s => `<img src="${esc(s.logo_url)}" alt="${esc(s.nome)}" title="${esc(s.nome)}">`).join('')}</div></footer>` : ''}
     </article>`;
