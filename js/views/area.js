@@ -1,8 +1,8 @@
-import { sb, q, sessione, isAdmin, isResponsabile, elencoSocieta, elencoCategorie, categoriaSuggerita, categoriaAmmessa, puoIscrivere, STATI_FITET } from '../db.js';
+import { sb, q, sessione, isAdmin, isResponsabile, puoOrganizzare, elencoSocieta, elencoCategorie, categoriaSuggerita, categoriaAmmessa, puoIscrivere, STATI_FITET } from '../db.js';
 import { ultimoCert, statoCert, badgeCert, caricaCertificati, modaleCertificati } from '../certificati.js';
 import { esc, $, $$, toast, modale, conferma, caricamento, vuoto, dataLunga, dataParti, iscrizioniAperte, messaggioErrore } from '../ui.js';
 
-const RUOLI = { genitore: 'Genitore/tutore o giocatore', responsabile: 'Responsabile di società', admin: 'Organizzazione' };
+const RUOLI = { genitore: 'Genitore/tutore o giocatore', responsabile: 'Responsabile di società', admin: 'Master' };
 
 export async function area(app, _id, annullato) {
   if (!sessione.user) { location.hash = '#accedi'; return; }
@@ -42,7 +42,10 @@ export async function area(app, _id, annullato) {
           <p class="eyebrow-dark">${esc(RUOLI[p.ruolo] || '')}${p.societa_id ? ` · ${esc(nomeSoc(p.societa_id))}` : ''}</p>
           <h1>Ciao ${esc(p.nome || '')}</h1>
         </div>
-        <button class="btn btn-primary" id="nuovo-g">${lblAgg}</button>
+        <div class="row-wrap">
+          ${puoOrganizzare() ? '<a class="btn btn-ghost" href="#admin">⚙ Organizzazione</a>' : ''}
+          <button class="btn btn-primary" id="nuovo-g">${lblAgg}</button>
+        </div>
       </div>
       ${avvisi.join('')}
 
@@ -106,7 +109,7 @@ function tabellaGiocatori(giocatori, nomeSoc, categorie, certs) {
         <td class="num">${g.anno_nascita || '–'}</td>
         <td>${esc(nomeSoc(g.societa_id))}</td>
         <td>${esc(categoriaSuggerita(categorie, g.anno_nascita)?.nome || '–')}</td>
-        <td>${badgeFitet(g)}</td>
+        <td>${badgeFitet(g)}${g.tessera_fitet ? `<small class="block muted selectable">Tessera ${esc(g.tessera_fitet)}</small>` : ''}</td>
         <td>${badgeCert(ultimoCert(certs, g.id))} <button class="link-btn" data-cert="${g.id}">${ultimoCert(certs, g.id) ? 'Gestisci' : 'Carica'}</button></td>
         <td class="actions">
           <button class="btn btn-ghost btn-sm" data-modifica="${g.id}">Modifica</button>

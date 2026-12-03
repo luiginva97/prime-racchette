@@ -35,7 +35,7 @@ function aggiornaNav(nome) {
   const u = $('#nav-utente');
   if (sessione.user) {
     u.innerHTML = `
-      ${puoOrganizzare() ? '<a href="#admin" data-nav="admin">Organizzazione</a>' : ''}
+      ${puoOrganizzare() ? '<a href="#admin" data-nav="admin" class="nav-org">⚙ Organizzazione</a>' : ''}
       <a href="#area" data-nav="area" class="nav-cta">Giocatori e iscrizioni</a>
       <button class="link-btn" id="esci">Esci</button>`;
     $('#esci').addEventListener('click', async () => {

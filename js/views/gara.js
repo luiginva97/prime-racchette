@@ -40,6 +40,8 @@ export async function renderGara(el, tappa, catId, opz = {}) {
           <button class="btn btn-ghost btn-sm" id="gen-gironi">${gironi.length ? 'Modifica o rifai i gironi' : 'Componi i gironi'} (${presenti.length} presenti)</button>
           <button class="btn btn-primary btn-sm" id="gen-tab" ${gironiFiniti && gironi.length > 0 ? '' : 'disabled'} title="${gironiFiniti ? '' : 'Completa prima tutte le partite dei gironi'}">${pTab.length ? 'Rifai il tabellone' : 'Genera tabellone'}</button>
           <button class="btn btn-ghost btn-sm" id="stampa-fogli" ${gironi.length ? '' : 'disabled'} title="Un foglio per girone, da lasciare sul tavolo">Stampa fogli gironi</button>
+          <button class="btn btn-ghost btn-sm" id="stampa-tab" ${pTab.length ? '' : 'disabled'} title="Il tabellone da appendere in palestra, da completare a mano">Stampa tabellone</button>
+          <button class="btn btn-ghost btn-sm" id="stampa-referti" ${pTab.length ? '' : 'disabled'} title="Un referto per ogni partita del tabellone">Stampa referti tabellone</button>
           <button class="btn btn-accent btn-sm" id="calc-ris" ${(pTab.length ? finale?.vincitore : gironiFiniti) ? '' : 'disabled'}>Calcola risultati e punti</button>
         </div>
       </div>`;
@@ -90,6 +92,8 @@ export async function renderGara(el, tappa, catId, opz = {}) {
 
   function collegaAdmin() {
     $('#stampa-fogli', el)?.addEventListener('click', () => stampaFogli(tappa, catId, gironi, pGironi, nomi));
+    $('#stampa-tab', el)?.addEventListener('click', () => stampaTabellone(tappa, catId, pTab, turniTot, nomi));
+    $('#stampa-referti', el)?.addEventListener('click', () => stampaReferti(tappa, catId, pTab, turniTot, nomi));
     $('#gen-gironi', el)?.addEventListener('click', async () => {
       if (presenti.length < 2 && !gironi.length) { toast('Servono almeno 2 giocatori presenti.', 'error'); return; }
       const giocati = pGironi.some(p => p.vincitore);
@@ -440,4 +444,72 @@ async function stampaFogli(tappa, catId, gironi, pGironi, nomi) {
       .note { font-size: 9.5pt; color: #444; margin-top: 10px; }
     </style></head><body>${fogli}<script>window.onload = () => setTimeout(() => window.print(), 300);<\/script></body></html>`);
   w.document.close();
+}
+
+
+// ---- Stampe per chi preferisce carta e penna ----
+const CSS_STAMPA = `
+  body { font: 12pt/1.35 Inter, system-ui, sans-serif; color: #111; margin: 0; }
+  h1 { margin: 2px 0 0; font-size: 20pt; } small { color: #555; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #10243f; padding-bottom: 6px; margin-bottom: 12px; }
+`;
+
+async function apriStampa(titolo, css, corpo) {
+  const w = window.open('', '_blank');
+  if (!w) { toast('Il browser ha bloccato la finestra: consenti i popup per questo sito.', 'error'); return null; }
+  w.document.write(`<!doctype html><html lang="it"><head><meta charset="utf-8"><title>${esc(titolo)}</title><style>${CSS_STAMPA}${css}</style></head><body>${corpo}<script>window.onload = () => setTimeout(() => window.print(), 300);<\/script></body></html>`);
+  w.document.close();
+  return w;
+}
+
+/** Tabellone da appendere: nomi già noti al primo turno, caselle vuote da compilare a penna per gli altri turni. */
+async function stampaTabellone(tappa, catId, pTab, turniTot, nomi) {
+  const cat = (await elencoCategorie()).find(c => c.id === catId);
+  const nm = id => (id ? esc(nomi[id]?.nome || '') : '');
+  const cols = [];
+  for (let t = 1; t <= turniTot; t++) {
+    const lista = pTab.filter(x => x.turno === t).sort((a, b) => a.ordine - b.ordine);
+    cols.push(`<div class="col"><h3>${esc(T.nomeTurno(t, turniTot))}</h3><div class="partite">${lista.map(m => `
+      <div class="m ${m.bye ? 'bye' : ''}">
+        <div class="r"><span>${nm(m.g1) || (m.bye && t === 1 ? '<i>bye</i>' : '')}</span><b>${m.sets?.length ? m.sets.filter(x => x[0] > x[1]).length : ''}</b></div>
+        <div class="r"><span>${nm(m.g2) || (m.bye && t === 1 ? '<i>bye</i>' : '')}</span><b>${m.sets?.length ? m.sets.filter(x => x[1] > x[0]).length : ''}</b></div>
+      </div>`).join('')}</div></div>`);
+  }
+  await apriStampa(`Tabellone · ${cat?.nome || ''}`, `
+    @page { size: A4 landscape; margin: 10mm; }
+    .tab { display: flex; gap: 6mm; height: 150mm; }
+    .col { flex: 1; display: flex; flex-direction: column; } .col h3 { margin: 0 0 4px; font-size: 11pt; text-align: center; color: #10243f; }
+    .partite { flex: 1; display: flex; flex-direction: column; justify-content: space-around; }
+    .m { border: 1.5px solid #10243f; border-radius: 5px; overflow: hidden; }
+    .r { display: flex; justify-content: space-between; align-items: center; min-height: 8mm; padding: 1px 6px; font-size: 10.5pt; } .r + .r { border-top: 1px solid #999; }
+    .r b { min-width: 7mm; text-align: center; border-left: 1px solid #999; align-self: stretch; display: flex; align-items: center; justify-content: center; }
+    .m.bye { opacity: .55; } i { color: #777; }
+    .campione { margin-top: 8mm; font-size: 14pt; font-weight: 700; border-bottom: 2px solid #10243f; width: 110mm; padding-bottom: 2mm; }
+  `, `<header><div><small>${esc(tappa.titolo)}</small><h1>Tabellone ${esc(cat?.nome || '')}</h1></div></header>
+    <div class="tab">${cols.join('')}</div><p class="campione">Vincitore: </p>`);
+}
+
+/** Un referto per ogni partita del tabellone (i bye non servono): giocatori, set, firma. Due per pagina. */
+async function stampaReferti(tappa, catId, pTab, turniTot, nomi) {
+  const cat = (await elencoCategorie()).find(c => c.id === catId);
+  const nset = (tappa.set_vincenti || 3) * 2 - 1;
+  const nm = id => (id ? esc(nomi[id]?.nome || '') : '');
+  const lista = pTab.filter(m => !m.bye).sort((a, b) => a.turno - b.turno || a.ordine - b.ordine);
+  const referti = lista.map((m, i) => `<section class="ref">
+    <header><div><small>${esc(tappa.titolo)} · ${esc(cat?.nome || '')}</small><h1>${esc(T.nomeTurno(m.turno, turniTot))} · partita ${m.ordine + 1}</h1></div><div class="tav">Tavolo ____</div></header>
+    <table><thead><tr><th>Giocatore</th>${Array.from({ length: nset }, (_, k) => `<th class="s">${k + 1}° set</th>`).join('')}<th class="s">Set vinti</th></tr></thead>
+      <tbody><tr><td>${nm(m.g1) || '&nbsp;'}</td>${Array.from({ length: nset + 1 }, () => '<td class="s"></td>').join('')}</tr>
+             <tr><td>${nm(m.g2) || '&nbsp;'}</td>${Array.from({ length: nset + 1 }, () => '<td class="s"></td>').join('')}</tr></tbody></table>
+    <p class="vince">Vince: ______________________________ <span>Arbitro: ____________________</span></p>
+    <p class="note">Al meglio dei ${nset} set, set agli 11 punti con vantaggi. Riportare il risultato sul sito a fine partita.${m.turno > 1 ? ' I nomi dei giocatori si scrivono a penna.' : ''}</p>
+  </section>`).join('');
+  await apriStampa(`Referti · ${cat?.nome || ''}`, `
+    @page { size: A4 portrait; margin: 12mm; }
+    .ref { height: 128mm; page-break-inside: avoid; border-bottom: 1px dashed #999; padding-bottom: 6mm; margin-bottom: 6mm; box-sizing: border-box; }
+    .ref:nth-child(2n) { page-break-after: always; border-bottom: 0; margin-bottom: 0; }
+    .tav { font-size: 14pt; font-weight: 800; border: 2px solid #10243f; border-radius: 8px; padding: 4px 12px; }
+    table { width: 100%; border-collapse: collapse; } th, td { border: 1px solid #777; padding: 0 6px; text-align: left; height: 14mm; }
+    th { background: #eef1f5; font-size: 10pt; height: auto; padding: 5px 6px; } .s { width: 18mm; text-align: center; }
+    .vince { margin: 14px 0 4px; font-size: 12pt; } .vince span { margin-left: 12mm; } .note { font-size: 9pt; color: #555; }
+  `, referti || '<p>Nessuna partita da stampare.</p>');
 }

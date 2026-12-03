@@ -360,6 +360,13 @@ async function sezGara(el) {
 }
 
 // ================= ACCOUNT =================
+const RUOLI_PERSONA = [['genitore', 'Genitore/tutore o giocatore'], ['partecipante', 'Società partecipante'], ['organizzatrice', 'Società organizzatrice'], ['master', 'Master (tutto)']];
+function ruoloPersona(p, societaOrganizzatrice) {
+  if (p.ruolo === 'admin') return 'master';
+  if (p.ruolo === 'responsabile') return societaOrganizzatrice ? 'organizzatrice' : 'partecipante';
+  return 'genitore';
+}
+
 async function sezAccount(el) {
   const [profili, societa, admins, imp] = await Promise.all([
     q(sb.from('profili').select('*').order('created_at', { ascending: false })), elencoSocieta(), q(sb.from('admin_emails').select('*')), impostazioni(true),
@@ -383,18 +390,27 @@ async function sezAccount(el) {
       </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nessuna richiesta in attesa.</p>'}
     </section>
     <section class="block">
-      <h3>Tutti gli account <span class="count">${profili.length}</span></h3>
-      <div class="table-scroll"><table class="table compact">
-        <thead><tr><th>Nome</th><th>Email</th><th>Ruolo</th><th>Società</th></tr></thead>
-        <tbody>${profili.map(p => `<tr><td>${esc(p.nome)} ${esc(p.cognome)}</td><td class="selectable">${esc(p.email || '')}</td>
-          <td>${p.ruolo === 'admin' ? 'Organizzazione' : p.ruolo === 'responsabile' ? (p.approvato ? 'Responsabile' : 'Responsabile (in attesa)') : 'Genitore'}</td><td>${esc(nomeSoc(p.societa_id))}</td></tr>`).join('')}</tbody>
+      <h3>Persone e ruoli <span class="count">${profili.length}</span></h3>
+      <p class="hint"><strong>Master</strong> fa tutto e gestisce tutte le tappe. <strong>Società organizzatrice</strong> gestisce le tappe della sua società. <strong>Società partecipante</strong> iscrive i propri giocatori. <strong>Genitore/tutore o giocatore</strong> inserisce e iscrive i suoi. Cambia il ruolo e premi Salva.</p>
+      <input type="search" id="cerca-p" class="search" placeholder="Cerca per nome o email" aria-label="Cerca persona">
+      <div class="table-scroll"><table class="table compact ruoli">
+        <thead><tr><th>Persona</th><th>Ruolo</th><th>Società</th><th class="actions"><span class="sr-only">Azioni</span></th></tr></thead>
+        <tbody>${profili.map(p => {
+          const org = societa.find(x => x.id === p.societa_id)?.organizzatrice;
+          const r = ruoloPersona(p, org);
+          return `<tr data-p="${p.id}" data-cerca="${esc(`${p.nome} ${p.cognome} ${p.email || ''}`.toLowerCase())}">
+          <td><strong>${esc(p.nome)} ${esc(p.cognome)}</strong>${p.id === sessione.user.id ? ' <small class="muted">tu</small>' : ''}<small class="block muted selectable">${esc(p.email || '')}</small>${r !== 'master' && r !== 'genitore' && !p.approvato ? '<span class="chip chip-warn">In attesa di approvazione</span>' : ''}</td>
+          <td><select class="select-sm r-ruolo" aria-label="Ruolo di ${esc(p.nome)}">${RUOLI_PERSONA.map(([v, t]) => `<option value="${v}" ${v === r ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+          <td><select class="select-sm r-soc" aria-label="Società di ${esc(p.nome)}"></select></td>
+          <td class="actions"><button class="btn btn-primary btn-sm r-salva" hidden>Salva</button></td></tr>`;
+        }).join('')}</tbody>
       </table></div>
     </section>
     <section class="block">
-      <h3>Organizzatori</h3>
-      <p class="hint">Chi si registra o è già registrato con una di queste email ha accesso a questo pannello.</p>
+      <h3>Master</h3>
+      <p class="hint">Chi si registra con una di queste email diventa Master (accesso completo). Per chi è già registrato usa "Persone e ruoli" qui sopra.</p>
       <ul class="plain-list">${admins.map(a => `<li><span class="selectable">${esc(a.email)}</span>${a.email !== sessione.user.email ? `<button class="link-btn danger" data-rimadm="${esc(a.email)}">Rimuovi</button>` : '<small class="muted">tu</small>'}</li>`).join('')}</ul>
-      <form id="f-adm" class="row-wrap"><label class="sr-only" for="adm-email">Email nuovo organizzatore</label><input id="adm-email" type="email" placeholder="email@esempio.it"><button class="btn btn-ghost btn-sm">Aggiungi organizzatore</button></form>
+      <form id="f-adm" class="row-wrap"><label class="sr-only" for="adm-email">Email nuovo organizzatore</label><input id="adm-email" type="email" placeholder="email@esempio.it"><button class="btn btn-ghost btn-sm">Aggiungi Master</button></form>
     </section>`;
   $$('input[name=chi-iscrive]', el).forEach(r => r.addEventListener('change', async () => {
     try {
@@ -403,6 +419,40 @@ async function sezAccount(el) {
       toast(r.value === 'true' ? 'Ora iscrivono solo i responsabili di società.' : 'Ora possono iscrivere anche genitori/tutori e giocatori.');
     } catch (e) { toast(messaggioErrore(e), 'error'); }
   }));
+  // ---- ruoli
+  const soloOrg = organizzatrici(societa);
+  const riempiSoc = tr => {
+    const ruolo = tr.querySelector('.r-ruolo').value, sel = tr.querySelector('.r-soc');
+    const p = profili.find(x => x.id === tr.dataset.p);
+    const lista = ruolo === 'organizzatrice' ? soloOrg : societa;
+    const tieni = sel.value ? Number(sel.value) : p.societa_id;
+    sel.hidden = ruolo === 'master';
+    sel.innerHTML = `<option value="">${ruolo === 'genitore' ? 'Società (facoltativa)' : 'Scegli la società…'}</option>` + lista.map(x => `<option value="${x.id}" ${x.id === tieni ? 'selected' : ''}>${esc(x.nome)}</option>`).join('');
+  };
+  $$('tr[data-p]', el).forEach(tr => {
+    riempiSoc(tr);
+    const p = profili.find(x => x.id === tr.dataset.p);
+    const iniziale = ruoloPersona(p, societa.find(x => x.id === p.societa_id)?.organizzatrice);
+    const attesaApprov = iniziale !== 'master' && iniziale !== 'genitore' && !p.approvato;
+    const salva = tr.querySelector('.r-salva');
+    const cambiato = () => {
+      const diverso = tr.querySelector('.r-ruolo').value !== iniziale || Number(tr.querySelector('.r-soc').value || 0) !== (p.societa_id || 0);
+      salva.hidden = !(diverso || attesaApprov);
+    };
+    if (attesaApprov) { salva.hidden = false; salva.textContent = 'Approva'; }
+    tr.querySelector('.r-ruolo').addEventListener('change', () => { riempiSoc(tr); salva.textContent = 'Salva'; cambiato(); });
+    tr.querySelector('.r-soc').addEventListener('change', () => { salva.textContent = 'Salva'; cambiato(); });
+    salva.addEventListener('click', async () => {
+      const ruolo = tr.querySelector('.r-ruolo').value, soc = Number(tr.querySelector('.r-soc').value) || null;
+      if ((ruolo === 'partecipante' || ruolo === 'organizzatrice') && !soc) { toast('Scegli la società.', 'error'); return; }
+      if (p.id === sessione.user.id && ruolo !== 'master') { toast('Non puoi togliere il ruolo Master a te stesso: chiedilo a un altro Master.', 'error'); return; }
+      const agg = ruolo === 'master' ? { ruolo: 'admin', approvato: true }
+        : ruolo === 'genitore' ? { ruolo: 'genitore', approvato: true, societa_id: soc }
+        : { ruolo: 'responsabile', approvato: true, societa_id: soc };
+      try { await q(sb.from('profili').update(agg).eq('id', p.id)); toast(`Ruolo aggiornato: ${p.nome} ${p.cognome}.`); mostra(); } catch (e) { toast(messaggioErrore(e), 'error'); }
+    });
+  });
+  $('#cerca-p', el)?.addEventListener('input', e => { const t = e.target.value.toLowerCase().trim(); $$('tr[data-p]', el).forEach(tr => { tr.hidden = !!t && !tr.dataset.cerca.includes(t); }); });
   $$('[data-ok]', el).forEach(b => b.addEventListener('click', async () => {
     try { await q(sb.from('profili').update({ approvato: true }).eq('id', b.dataset.ok)); toast('Responsabile approvato.'); mostra(); } catch (e) { toast(messaggioErrore(e), 'error'); }
   }));
@@ -417,7 +467,7 @@ async function sezAccount(el) {
     e.preventDefault();
     const email = $('#adm-email').value.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(email)) { toast('Scrivi un\'email valida.', 'error'); return; }
-    try { await q(sb.from('admin_emails').insert({ email })); toast('Organizzatore aggiunto.'); mostra(); } catch (ex) { toast(messaggioErrore(ex), 'error'); }
+    try { await q(sb.from('admin_emails').insert({ email })); toast('Master aggiunto.'); mostra(); } catch (ex) { toast(messaggioErrore(ex), 'error'); }
   });
 }
 
