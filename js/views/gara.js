@@ -39,9 +39,9 @@ export async function renderGara(el, tappa, catId, opz = {}) {
         <div class="admin-actions">
           <button class="btn btn-ghost btn-sm" id="gen-gironi">${gironi.length ? 'Modifica o rifai i gironi' : 'Componi i gironi'} (${presenti.length} presenti)</button>
           <button class="btn btn-primary btn-sm" id="gen-tab" ${gironiFiniti && gironi.length > 0 ? '' : 'disabled'} title="${gironiFiniti ? '' : 'Completa prima tutte le partite dei gironi'}">${pTab.length ? 'Rifai il tabellone' : 'Genera tabellone'}</button>
-          <button class="btn btn-ghost btn-sm" id="stampa-fogli" ${gironi.length ? '' : 'disabled'} title="Un foglio per girone, da lasciare sul tavolo">Stampa fogli gironi</button>
+          <button class="btn btn-ghost btn-sm" id="stampa-fogli" ${gironi.length ? '' : 'disabled'} title="Gli incontri di ogni girone con le caselle per scrivere i punti a mano">Stampa referti gironi</button>
           <button class="btn btn-ghost btn-sm" id="stampa-tab" ${pTab.length ? '' : 'disabled'} title="Il tabellone da appendere in palestra, da completare a mano">Stampa tabellone</button>
-          <button class="btn btn-ghost btn-sm" id="stampa-referti" ${pTab.length ? '' : 'disabled'} title="Un referto per ogni partita del tabellone">Stampa referti tabellone</button>
+          <button class="btn btn-ghost btn-sm" id="stampa-referti" ${pTab.length ? '' : 'disabled'} title="Un referto per ogni incontro del tabellone, per scrivere i punti a mano">Stampa referti tabellone</button>
           <button class="btn btn-accent btn-sm" id="calc-ris" ${(pTab.length ? finale?.vincitore : gironiFiniti) ? '' : 'disabled'}>Calcola risultati e punti</button>
         </div>
       </div>`;
@@ -430,7 +430,7 @@ async function stampaFogli(tappa, catId, gironi, pGironi, nomi) {
       <p class="note">Set agli 11 punti, sul 10 pari si va ai vantaggi (2 punti di scarto). Al meglio dei ${nset} set. Riportare i punteggi sul sito appena finita la partita.</p>
     </section>`;
   }).join('');
-  w.document.write(`<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Fogli gironi · ${esc(cat?.nome || '')}</title>
+  w.document.write(`<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Referti gironi · ${esc(cat?.nome || '')}</title>
     <style>
       @page { size: A4 portrait; margin: 12mm; }
       body { font: 12pt/1.35 Inter, system-ui, sans-serif; color: #111; margin: 0; }
