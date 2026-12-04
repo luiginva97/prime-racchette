@@ -246,6 +246,7 @@ async function sezIscrizioni(el) {
           <td class="num">${r.giocatore?.anno_nascita || '–'}</td>
           <td>${esc(nomeSoc(r.giocatore?.societa_id))}</td>
           <td class="fitet-cell">${badgeFitet(r.giocatore || {})}${r.giocatore?.tessera_fitet ? `<small class="block muted selectable">Tess. ${esc(r.giocatore.tessera_fitet)}</small>` : ''}
+            <button class="link-btn" data-fitet="${r.giocatore?.id}" title="Copia il nome e apre il portale FITeT">Cerca su FITeT ↗</button>
             ${isAdmin() ? `<button class="link-btn" data-verifica="${r.giocatore?.id}">${r.giocatore?.classifica_verificata ? 'Annulla verifica' : 'Verifica'}</button>` : ''}</td>
           <td>${badgeCert(ultimoCert(certs, r.giocatore_id), tappa.data)}${ultimoCert(certs, r.giocatore_id) ? ` <button class="link-btn" data-cert="${r.giocatore_id}">Apri</button>` : ''}</td>
           <td class="muted">${esc(chi(r.creato_da))}</td>
@@ -271,6 +272,11 @@ async function sezIscrizioni(el) {
     } catch (e) { toast(messaggioErrore(e), 'error'); }
   }));
   $$('[data-cert]', body).forEach(b => b.addEventListener('click', () => modaleCertificati(isc.find(i => i.giocatore_id === Number(b.dataset.cert)).giocatore, { puoModificare: isAdmin(), fatto: mostra })));
+  $$('[data-fitet]', body).forEach(b => b.addEventListener('click', async () => {
+    const g = isc.find(i => i.giocatore?.id === Number(b.dataset.fitet))?.giocatore;
+    if (g) { try { await navigator.clipboard.writeText(`${g.cognome} ${g.nome}`); toast(`Copiato "${g.cognome} ${g.nome}": incollalo nella ricerca del portale.`); } catch { /* senza appunti si copia a mano */ } }
+    window.open('https://portale.fitet.org', '_blank', 'noopener');
+  }));
   $$('[data-verifica]', body).forEach(b => b.addEventListener('click', () => verificaClassifica(isc.find(i => i.giocatore?.id === Number(b.dataset.verifica)).giocatore)));
   $$('[data-rim]', body).forEach(b => b.addEventListener('click', async () => {
     const r = isc.find(i => i.id === Number(b.dataset.rim));
